@@ -300,11 +300,16 @@ export function summarize(tape) {
 const TIMING = new Set(["t", "wall", "startedAt", "durationMs", "seq"]);
 const STRUCTURE = new Set(["id", "parent", "phase"]);
 const ROUTE = new Set(["endpoint", "routerHost", "keySource", "streamChunk"]);
+// The runtime cuts these to a fixed length before this site's address is
+// replaced by a placeholder, so where the cut falls depends on how long the
+// host name is. They only repeat text the transcript already pins: each model
+// request carries the tool results in full, and the answer is compared whole.
+const PREVIEW = new Set(["preview", "resultPreview", "answerPreview", "responsePreview"]);
 
 function fieldsOf(event, dropRoute) {
   const fields = {};
   for (const [key, value] of Object.entries(event)) {
-    if (TIMING.has(key) || STRUCTURE.has(key)) continue;
+    if (TIMING.has(key) || STRUCTURE.has(key) || PREVIEW.has(key)) continue;
     if (dropRoute && ROUTE.has(key)) continue;
     fields[key] = value;
   }

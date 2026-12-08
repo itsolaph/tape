@@ -1,28 +1,34 @@
 // Replay every sample tape in Chromium and Firefox, twice each, with no API key
-// and with the partner sites removed from the server. A replay passes when the
-// run is the recorded run: same transcript digest, same answer, every recorded
-// model call used once, nothing missed, and no request left the machine.
+// and with the partner sites removed from the server. The two rounds run on
+// servers whose addresses differ in length, as a recorded tape and the site
+// that plays it usually do. A replay passes when the run is the recorded run:
+// same transcript digest, same answer, every recorded model call used once,
+// nothing missed, and no request left the machine.
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { serve, launch, openDeck } from "../../scripts/lib/harness.mjs";
+import { serve, launch, openDeck, freeShortPort } from "../../scripts/lib/harness.mjs";
 import { sampleTapes } from "../unit/helpers.mjs";
 
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= `${process.env.HOME}/.cache/ms-playwright`;
 delete process.env.OPENROUTER_API_KEY;
 
 const tapes = sampleTapes();
-let server;
+let servers = [];
 const digests = new Map();
 
 before(async () => {
   // demos/ holds the garden site and its two partners: without it, any request
   // that is not answered from the tape fails.
-  server = await serve({ without: ["demos"], log: true });
+  servers = [
+    await serve({ without: ["demos"], log: true }),
+    await serve({ without: ["demos"], log: true, port: await freeShortPort() }),
+  ];
+  assert.notEqual(servers[0].base.length, servers[1].base.length);
 });
 
 after(async () => {
-  await server?.close();
+  for (const server of servers) await server.close();
 });
 
 for (const browserName of ["chromium", "firefox"]) {
@@ -30,8 +36,8 @@ for (const browserName of ["chromium", "firefox"]) {
     const browser = await launch(browserName);
     try {
       for (const { file, tape } of tapes) {
-        for (const round of [1, 2]) {
-          await t.test(`${file} round ${round}`, async () => {
+        for (const [round, server] of servers.entries()) {
+          await t.test(`${file} round ${round + 1}, port ${new URL(server.base).port}`, async () => {
             const { context, page, problems } = await openDeck(browser, server.base);
             const outside = [];
             page.on("request", (req) => {
@@ -65,12 +71,12 @@ for (const browserName of ["chromium", "firefox"]) {
   });
 }
 
-test("one digest per tape across both browsers and all rounds", () => {
+test("one digest per tape across both browsers, all rounds and both addresses", () => {
   for (const { file } of tapes) assert.equal(digests.get(file)?.size, 1, file);
 });
 
 test("no model call or partner request reached the server", () => {
-  const log = server.requests();
+  const log = servers.flatMap((server) => server.requests());
   assert.ok(log.length > 0, "the server log is empty, so this check would prove nothing");
   const paths = log.map((r) => r.path || r.url || "");
   assert.ok(paths.some((p) => p.includes("/tape/session.js")), "the log does not show the deck loading");

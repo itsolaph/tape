@@ -25,7 +25,23 @@ export function freePort() {
 
 // Serve the site, or a copy of it. without: top-level folders to leave out of
 // the copy (the e2e tests leave out demos/, so no partner site can answer).
-export async function serve({ without = [], log = false } = {}) {
+// A free port with four digits. The usual free port has five, so a check that
+// replays on this one runs under a host name of a different length, which is
+// how a tape meets the world: recorded on one host, played on another.
+export async function freeShortPort() {
+  for (let i = 0; i < 50; i++) {
+    const port = 4000 + Math.floor(Math.random() * 5000);
+    const free = await new Promise((done) => {
+      const probe = net.createServer();
+      probe.once("error", () => done(false));
+      probe.listen(port, "localhost", () => probe.close(() => done(true)));
+    });
+    if (free) return port;
+  }
+  throw new Error("No free four-digit port.");
+}
+
+export async function serve({ without = [], log = false, port: wanted = 0 } = {}) {
   let folder = SITE;
   let scratch = null;
   if (without.length) {
@@ -36,7 +52,7 @@ export async function serve({ without = [], log = false } = {}) {
       filter: (src) => !without.some((name) => src === join(SITE, name) || src.startsWith(join(SITE, name) + "/")),
     });
   }
-  const port = await freePort();
+  const port = wanted || (await freePort());
   const logFile = log ? join(scratch || mkdtempSync(join(tmpdir(), "tape-log-")), "requests.jsonl") : null;
   const args = [SERVER, folder, "--port", String(port)];
   if (logFile) args.push("--log", logFile);

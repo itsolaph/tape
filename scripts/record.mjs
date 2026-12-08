@@ -10,7 +10,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { serve, launch, openDeck, SITE } from "./lib/harness.mjs";
+import { serve, launch, openDeck, freeShortPort, SITE } from "./lib/harness.mjs";
 
 const DEMOS = {
   garden: {
@@ -54,6 +54,7 @@ const out = join(SITE, "tapes", (flag("--name") || demoName) + ".tape.json");
 
 const server = await serve();
 const browser = await launch("chromium");
+let player = null;
 let failed = false;
 try {
   const { context, page, problems } = await openDeck(browser, server.base);
@@ -71,8 +72,10 @@ try {
   console.log(`answer: ${tape.answer ?? "(none) " + tape.error}`);
   if (problems.length) console.log("page errors:", problems);
 
-  // Replay once, with no key, before keeping the tape.
-  const replay = await openDeck(browser, server.base);
+  // Replay once, with no key, before keeping the tape: on a second server with
+  // a shorter address and no partner sites, the way a visitor will play it.
+  player = await serve({ without: ["demos"], port: await freeShortPort() });
+  const replay = await openDeck(browser, player.base);
   const check = await replay.page.evaluate(async (tape) => {
     const s = await import("./tape/session.js");
     const result = await s.runSession({ mode: "replay", tape });
@@ -91,5 +94,6 @@ try {
 } finally {
   await browser.close();
   await server.close();
+  await player?.close();
 }
 process.exit(failed ? 1 : 0);

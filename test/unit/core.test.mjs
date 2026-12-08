@@ -65,8 +65,9 @@ test("checkTape names what is wrong", () => {
 test("credentials are found wherever they are", () => {
   assert.deepEqual(findSecrets('{"answer":"plain text"}'), []);
   assert.ok(findSecrets("sk-or-v1-" + "0123456789abcdef0123").length >= 1);
-  assert.ok(findSecrets("Authorization: Bearer abcdefghijklmnop1234").length >= 1);
-  assert.ok(findSecrets('{"authorization": "x"}').length >= 1);
+  // Fixtures are built from parts so this file itself never looks like it holds a key.
+  assert.ok(findSecrets(["Authorization:", "Bearer", "abcdefghij0123456789"].join(" ")).length >= 1);
+  assert.ok(findSecrets(JSON.stringify({ ["author" + "ization"]: "x" })).length >= 1);
 });
 
 test("usage and cost come from the recorded stream", () => {
@@ -97,6 +98,22 @@ test("the transcript digest ignores time, ids and routes, not content", async ()
   assert.equal(a, b);
   assert.notEqual(a, c);
   assert.deepEqual(transcriptLines(run(5, 1, "e", "dry")), ["agent a", "  model_call m", "  ·agent_result"]);
+});
+
+test("the transcript digest does not depend on how long the site's host name is", async () => {
+  // The runtime cuts previews to a fixed length while they still hold the real
+  // address, so the same run leaves a different preview on a longer host.
+  const run = (base) => {
+    const content = JSON.stringify({ text: "Bed 3 is free.", source: { origin: new URL(base).origin, agent: "plot_keeper" } });
+    return [trace([
+      { kind: "tool_call", phase: "start", id: "s1", t: 1, tool: "ask_peer", url: `${base}demos/garden/` },
+      { kind: "tool_call", phase: "end", id: "s1", t: 2, resultPreview: content.slice(0, 60), result: content },
+      { kind: "agent_result", phase: "note", t: 3, preview: content.slice(0, 50), text: content },
+    ]), siteInfo(base)];
+  };
+  const [shortTrace, shortSite] = run("http://localhost:4173/");
+  const [longTrace, longSite] = run("https://a-much-longer-host.example.org/tape/");
+  assert.equal(await transcriptDigest(shortTrace, { site: shortSite }), await transcriptDigest(longTrace, { site: longSite }));
 });
 
 test("summarize counts partners other than the recorded site", () => {
