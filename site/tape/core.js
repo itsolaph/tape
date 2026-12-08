@@ -230,12 +230,11 @@ export function usageOf(entry) {
   return { model, promptTokens, completionTokens, costNano };
 }
 
+// One format for money everywhere on the page: a run costs fractions of a
+// cent, so six decimals, the precision the router reports.
 export function formatUsd(nano) {
   if (nano === null || nano === undefined) return "n/a";
-  const usd = nano / 1e9;
-  if (usd === 0) return "$0";
-  if (usd < 0.0001) return "<$0.0001";
-  return "$" + usd.toFixed(usd < 0.01 ? 4 : 3);
+  return "$" + (nano / 1e9).toFixed(6);
 }
 
 export function originOf(url) {

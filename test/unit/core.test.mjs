@@ -80,7 +80,7 @@ test("usage and cost come from the recorded stream", () => {
   assert.deepEqual(u, { model: "openai/gpt-4o-mini", promptTokens: 1000, completionTokens: 100, costNano: 210000 });
   const priced = usageOf({ kind: "llm", request: { model: "openai/gpt-4o-mini" }, response: { contentType: "application/json", body: '{"usage":{"prompt_tokens":1000000,"completion_tokens":0}}' } });
   assert.equal(priced.costNano, 150_000_000);
-  assert.equal(formatUsd(210000), "$0.0002");
+  assert.equal(formatUsd(210000), "$0.000210");
   assert.equal(formatUsd(null), "n/a");
 });
 

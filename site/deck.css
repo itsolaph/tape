@@ -32,7 +32,7 @@
   --hairline: #e5e5e5;
   --tape: #0a0a0a;
   --tape-ink: #ededed;
-  --tape-muted: #8f8f8f;
+  --tape-muted: #a3a3a3;
   --tape-line: rgba(255, 255, 255, 0.1);
   --model: #0a72ef;
   --partner: #de1d8d;
@@ -320,7 +320,10 @@ footer p { margin: 0; max-width: 70ch; }
   .band-controls .btn-play { margin-left: auto; }
   .tapes { width: 100%; overflow-x: auto; }
   .wf-axis, .wf-row, .wf-total { grid-template-columns: minmax(0, 1fr) 48px 80px; }
-  .wf-axis .ticks { display: none; }
+  /* The scale moves to its own row, over the full-width bars below. */
+  .wf-axis { height: auto; padding-top: 5px; }
+  .wf-axis .ticks { grid-column: 1 / -1; grid-row: 2; height: 22px; }
+  .wf-row .name { white-space: normal; }
   .wf-row .track { grid-column: 1 / -1; grid-row: 2; margin-bottom: 4px; }
   .wf-row { padding-top: 4px; }
   .wf-total span:nth-child(2) { display: none; }
@@ -334,7 +337,10 @@ footer p { margin: 0; max-width: 70ch; }
 .words .side p.is-partial { color: var(--ink); }
 @media (max-width: 720px) {
   .words .side { grid-template-columns: 1fr; }
-  table.numbers { font-size: 14px; }
+  /* Six-decimal costs in four columns: let the row names wrap instead. */
+  table.numbers { font-size: 13px; }
+  table.numbers th, table.numbers td { padding-left: 8px; }
+  table.numbers th:first-child, table.numbers td:first-child { padding-left: 0; white-space: normal; }
 }
 
 h1, h2, h3 { text-wrap: balance; }
@@ -366,3 +372,8 @@ p, li { text-wrap: pretty; }
   .answer { grid-template-columns: minmax(0, 1fr); }
   .answer-facts { padding: 16px 0 0; box-shadow: inset 0 1px 0 var(--line); }
 }
+
+/* The answers, compared below the numbers, across the full width. */
+.diff-grid + .words { margin-top: 28px; }
+.words > p { max-width: 75ch; }
+.answer-facts .skipped { color: var(--del-ink); }

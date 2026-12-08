@@ -15,7 +15,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "Paste a line from a run that stopped early, such as a 'Skipped …' message, and I will say which limit it hit and how to change the network.";
+  static GREETING = "Paste a line from a run that came back partial, such as a 'Skipped …' message, and I will say which limit it hit and how to change the network.";
 
   /**
    * The confirmation dialog's words for each irreversible action. Name each button after

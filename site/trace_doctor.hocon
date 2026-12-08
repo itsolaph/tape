@@ -1,6 +1,6 @@
 {
     "metadata": {
-        "description": "Explains why an agent-network run stopped at a partner, call, depth or time limit, and how to fix it.",
+        "description": "Explains which partner, call, depth or time limit an agent-network run ran into, and how to fix it.",
         "sample_queries": [
             "My run says: Skipped Ferry desk: the per-query limit of 4 third-party calls was reached. Why, and how do I fix it?",
             "A partner answered after 95 seconds and my answer was cut short. What happened?",

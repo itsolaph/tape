@@ -1,7 +1,7 @@
 {
   "name": "tape-agent-recorder",
   "version": "0.1.0",
-  "description": "Record an agent-network session to a tape, replay it with no API key, diff two tapes, and ask the Trace Doctor why a run stopped.",
+  "description": "Record an agent-network session to a tape, replay it with no API key, diff two tapes, and ask the Trace Doctor which limit cut a run short.",
   "private": true,
   "type": "module",
   "license": "MIT",

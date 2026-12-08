@@ -5,7 +5,7 @@
       "name": "trace_doctor",
       "front_man": "trace_doctor",
       "hocon": "./trace_doctor.network.json",
-      "description": "Explains why an agent-network run stopped at a partner, call, depth or time limit, and how to fix it.",
+      "description": "Explains which partner, call, depth or time limit an agent-network run ran into, and how to fix it.",
       "tags": [
         "agentified-website",
         "developer-tools",

@@ -5,7 +5,7 @@
 // nodes, never as markup.
 
 import { connectRouter, runSession, verifyReplay, makeTape, assertClean, onRouterEvent, DECK } from "./tape/session.js";
-import { checkTape, findSecrets, summarize, rebase, LIMITS } from "./tape/core.js";
+import { checkTape, findSecrets, summarize, rebase, formatUsd, LIMITS } from "./tape/core.js";
 import { rowsOf, joinEntries } from "./tape/timeline.js";
 import { diffTapes, describeDiff, wordOverlap } from "./tape/diff.js";
 import { diagnoseTape } from "./tape/doctor.js";
@@ -47,7 +47,7 @@ function el(tag, props = {}, ...children) {
 const seconds = (ms) => (ms / 1000).toFixed(ms < 10_000 ? 1 : 0) + " s";
 const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const pretty = (name) => String(name || "").replace(/[_-]+/g, " ").trim();
-const usd = (nano) => (nano === null || nano === undefined ? "" : "$" + (nano / 1e9).toFixed(6));
+const usd = (nano) => (nano === null || nano === undefined ? "" : formatUsd(nano));
 const tokens = (n) => Number(n || 0).toLocaleString("en-US");
 const isPartial = (text) => typeof text === "string" && /\bpartial answer\b/i.test(text);
 const short = (digest) => (digest ? digest.slice(0, 12) + "…" : "none");
@@ -223,15 +223,18 @@ function renderAnswer(text, { replayed }) {
   $("#answer-text").textContent = text === null || text === undefined
     ? `The run ended with an error: ${rebase(tape.error || "unknown", DECK)}`
     : rebase(text, DECK);
+  $("#answer-title").textContent = `Answer on the “${current.label}” tape`;
   const s = tape.summary;
+  const skipped = diagnoseTape(tape).hits.length;
   const facts = [
-    ["Tape", current.label],
     ["Network", tape.session.network],
-    ["Recorded", `${tape.session.recordedOn || "date unknown"}, ${tape.session.model || "model unknown"}`],
-    ["Calls", `${count(s.modelCalls, "model call")}, ${count(s.partners.length, "partner site")}`],
+    ["Recorded", tape.session.recordedOn || "date unknown"],
+    ["Model", tape.session.model || "unknown"],
+    ["Calls", [`${count(s.modelCalls, "model call")}, ${count(s.partners.length, "partner site")}`,
+      skipped ? el("span", { class: "skipped" }, `, ${count(skipped, "call")} skipped`) : null]],
     ["Cost", `${usd(s.costNano)} in ${seconds(s.elapsedMs)}`],
   ];
-  $("#answer-facts").replaceChildren(...facts.flatMap(([term, value]) => [el("dt", {}, term), el("dd", {}, value)]));
+  $("#answer-facts").replaceChildren(...facts.flatMap(([term, value]) => [el("dt", {}, term), el("dd", {}, ...[value].flat())]));
 }
 
 // ---------------------------------------------------------------------------
@@ -305,7 +308,7 @@ function showCheck(check, result, tape, modelCalls) {
   const liveModelCalls = result.served.filter((s) => s.kind === "llm" && s.live).length;
   const facts = el("div", { class: "facts" },
     el("strong", { class: same ? "ok" : "bad" }, same ? "✓ Same run as the recording" : "✗ This replay differs from the recording"),
-    el("span", {}, "Digest ", el("code", {}, short(check.digest)), check.stable ? " matches the tape" : `, the tape has ${short(tape.transcript.digest)}`),
+    el("span", {}, "Digest ", el("code", { title: check.digest }, short(check.digest)), check.stable ? " matches the tape" : `, the tape has ${short(tape.transcript.digest)}`),
     el("span", {}, `${served} of ${modelCalls} model calls from the tape`),
     el("span", {}, check.misses ? `${count(check.misses, "request")} not on the tape` : "Nothing missing from the tape"),
     el("span", {}, `${count(liveModelCalls, "live model call")}`));
@@ -322,7 +325,7 @@ const NUMBERS = [
   ["Agent invocations", "agentCalls", String],
   ["Prompt tokens", "promptTokens", tokens],
   ["Completion tokens", "completionTokens", tokens],
-  ["Cost", "costNano", (nano) => "$" + (nano / 1e9).toFixed(5)],
+  ["Cost", "costNano", formatUsd],
   ["Time", "elapsedMs", seconds],
 ];
 
@@ -351,11 +354,14 @@ function renderDiff() {
   } else {
     words.replaceChildren(
       el("h3", {}, "The two answers"),
-      el("p", { class: "note" }, `They share ${Math.round(overlap * 100)}% of their words, too few for a word-by-word diff.`),
+      el("p", { class: "note" }, `Only ${Math.round(overlap * 100)}% of their words line up in order, too few for a word-by-word diff.`),
       el("div", { class: "side" },
         el("div", {}, el("h4", {}, "Before"), el("p", {}, rebase(d.answer.a ?? "(no answer)", DECK))),
         el("div", {}, el("h4", {}, "After"), el("p", { class: isPartial(d.answer.b) ? "is-partial" : "" }, rebase(d.answer.b ?? "(no answer)", DECK)))));
   }
+  const differ = d.transcript.added + d.transcript.removed;
+  $("#diff-lines summary").textContent = differ === 0 ? "The transcripts are the same, line for line"
+    : differ === 1 ? "Show the one transcript line that differs" : `Show the ${differ} transcript lines that differ`;
   $("#diff-lines pre").replaceChildren(...d.transcript.ops.map((o) =>
     el("span", { class: o.op === "same" ? "" : o.op }, (o.op === "add" ? "+ " : o.op === "del" ? "− " : "  ") + o.text)));
 }
@@ -408,6 +414,26 @@ function recordStatus(text, isError = false) {
   const status = $("#rec-status");
   status.textContent = text;
   status.classList.toggle("is-error", isError);
+}
+
+// The key goes to the router the chosen network's manifest names; say which.
+// Read only once the visitor starts on the form: viewing and replaying tapes
+// never touches a network's site.
+const routerHosts = new Map();
+async function showRouterHost() {
+  const hint = $("#rec-key-hint");
+  const site = $("#rec-site").value;
+  try {
+    if (!routerHosts.has(site)) {
+      const response = await fetch(new URL(site + "agent-manifest.json", DECK.base));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const router = (await response.json()).llm_router;
+      routerHosts.set(site, new URL(router.byok_router || router.base_url).host);
+    }
+    hint.textContent = `Sent only to ${routerHosts.get(site)}, the router this network’s manifest names.`;
+  } catch {
+    hint.textContent = "Sent only to the router named in the network’s manifest.";
+  }
 }
 
 function fillQuery() {
@@ -508,7 +534,7 @@ async function start() {
   $("#diff-a").addEventListener("change", renderDiff);
   $("#diff-b").addEventListener("change", renderDiff);
   $("#doctor-tape").addEventListener("change", renderDoctor);
-  $("#rec-site").addEventListener("change", fillQuery);
+  $("#rec-site").addEventListener("change", () => { fillQuery(); showRouterHost(); });
   $("#rec-query").addEventListener("input", (e) => { e.target.dataset.edited = "1"; });
   $("#record-form").addEventListener("submit", record);
   $("#rec-download").addEventListener("click", download);
@@ -541,6 +567,7 @@ async function start() {
   const doctor = tapes.find((t) => t.label === "Trace Doctor");
   $("#doctor-question").textContent = doctor ? `“${doctor.tape.session.query}”` : "";
   fillQuery();
+  $("#rec-key").addEventListener("focus", showRouterHost);
   document.documentElement.dataset.deck = "ready";
 }
 
