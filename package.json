@@ -10,7 +10,9 @@
     "check": "node scripts/check.mjs",
     "test": "node --test test/unit/",
     "test:e2e": "node --test --test-concurrency=1 test/e2e/",
-    "record": "node scripts/record.mjs"
+    "record": "node scripts/record.mjs",
+    "test:live": "node --test test/live/",
+    "redigest": "node scripts/redigest.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1"

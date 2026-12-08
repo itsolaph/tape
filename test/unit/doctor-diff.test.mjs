@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RULES, diagnoseText, diagnoseTape, doctorQuestion } from "../../site/tape/doctor.js";
-import { diffLines, diffWords, diffTapes, describeDiff } from "../../site/tape/diff.js";
+import { diffLines, diffWords, wordOverlap, diffTapes, describeDiff } from "../../site/tape/diff.js";
 import { ROOT, tape } from "./helpers.mjs";
 
 // The sentences the vendored runtime itself writes when it stops a call.
@@ -43,7 +43,11 @@ test("the first sample run hit no limit; the changed one hit one call per partne
 test("line diff keeps order and marks both sides", () => {
   const ops = diffLines(["a", "b", "c"], ["a", "x", "c", "d"]);
   assert.deepEqual(ops.map((o) => o.op + o.text), ["samea", "delb", "addx", "samec", "addd"]);
-  assert.deepEqual(diffWords("cover at night", "cover at night").map((o) => o.op), ["same", "same", "same", "same", "same"]);
+  assert.deepEqual(diffWords("cover at night", "cover at night").map((o) => o.op), ["same", "same", "same"]);
+  const words = diffWords("sow beans on Saturday", "sow garlic on Saturday");
+  assert.deepEqual(words.map((o) => o.op + ":" + o.text), ["same:sow", "del:beans", "add:garlic", "same:on", "same:Saturday"]);
+  assert.equal(wordOverlap(words), 0.75);
+  assert.equal(wordOverlap(diffWords("a b", "c d")), 0);
 });
 
 test("the diff of the two sample tapes shows the network change", () => {

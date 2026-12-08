@@ -10,7 +10,13 @@ site/runtime/LICENSE.txt.
   scripts/vendor/serve_site.mjs      local static server, unmodified
   scripts/vendor/build_network.mjs   network builder and checker, unmodified
   scripts/templates/network.hocon    network template, unmodified
-  site/site.js, site/assistant.css   assistant mount, adapted from the
-                                     agentify-website templates (the page
-                                     object import and the irreversible
-                                     action dialogs were removed)
+  site/site.js, site/assistant.css   assistant mount and styles, adapted
+                                     from the agentify-website templates
+                                     (the page object import and the
+                                     irreversible action dialogs were
+                                     removed; the styles use this site's
+                                     colour and type tokens)
+
+The site also includes the IBM Plex Sans and IBM Plex Mono fonts (site/fonts/),
+Copyright IBM Corp., licensed under the SIL Open Font License, Version 1.1.
+A copy of that license is in site/fonts/OFL.txt.

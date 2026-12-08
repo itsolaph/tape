@@ -35,9 +35,19 @@ export function diffLines(a, b) {
 }
 
 // Word-level diff for answers.
+// Words only: matching the spaces between words would glue unrelated words
+// together in the output. The caller puts one space between the words.
 export function diffWords(a, b) {
-  const split = (text) => String(text ?? "").split(/(\s+)/).filter((w) => w !== "");
+  const split = (text) => String(text ?? "").split(/\s+/).filter((w) => w !== "");
   return diffLines(split(a), split(b));
+}
+
+// The share of words two answers have in common, from 0 to 1.
+export function wordOverlap(words) {
+  const same = words.filter((w) => w.op === "same").length;
+  const a = words.filter((w) => w.op !== "add").length;
+  const b = words.filter((w) => w.op !== "del").length;
+  return Math.max(a, b) ? same / Math.max(a, b) : 1;
 }
 
 function delta(a, b) {
@@ -92,6 +102,6 @@ export function describeDiff(d) {
   if (d.partners.removed.length) out.push(`Partners no longer called: ${d.partners.removed.join(", ")}.`);
   for (const hit of d.limits.newHits) out.push(`New limit hit: ${hit.limit} ("${hit.signature}").`);
   if (d.answer.changed) out.push(d.limits.b.partial ? "The answer changed and is now labelled partial." : "The answer changed.");
-  out.push(`Transcript: ${d.transcript.added} lines only in B, ${d.transcript.removed} lines only in A.`);
+  out.push(`Transcript: ${d.transcript.added} lines only in After, ${d.transcript.removed} only in Before.`);
   return out;
 }

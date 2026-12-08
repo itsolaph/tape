@@ -1,8 +1,8 @@
 # TAPE
 
 Record one session of an agent network into a file, replay it with no API key,
-diff two recordings after the network changes, and ask the Trace Doctor why a
-run stopped early.
+diff two recordings after the network changes, and ask the Trace Doctor which
+limit cut a run short.
 
 TAPE is a static site for the open agentic web (MVP profile 0.3). Its networks
 are data files, the runtime runs in the visitor's browser, and a key is only
@@ -16,9 +16,10 @@ different order, against partners that may have changed since. A run that
 went wrong cannot be shown to anyone else, and a change to a network cannot be
 checked against the run before it.
 
-The runtime also stops a message at fixed limits: 4 partner calls, 1 call per
-partner, 24 agent invocations and 90 seconds. When it does, it reports one
-sentence inside a tool result, and the answer quietly gets worse.
+The runtime also holds each message to fixed limits: 4 partner calls, 1 call
+per partner, 24 agent invocations and 90 seconds. A call past a limit is
+refused with one sentence inside a tool result, the run goes on without it, and
+the answer quietly gets worse.
 
 ## What it does
 
@@ -58,7 +59,10 @@ model router and the network files:
 - Each recorded model call is served at most once. A file may be read again.
 - The transcript digest is a hash of the run's span tree in start order, with
   times, ids and router addresses removed. Two runs with the same digest made
-  the same calls with the same results.
+  the same calls with the same results. Short previews are left out too: the
+  runtime cuts them to a fixed length while they still hold the real address,
+  so where the cut falls depends on how long the host name is. The full text
+  they repeat is already in the transcript.
 
 ## Try it
 
@@ -68,6 +72,12 @@ Requirements: Node.js 20 or later.
 npm install
 npm run serve        # then open http://localhost:4173/
 ```
+
+The page plays the sample tapes in the black band: pick a tape, press Play,
+and the waterfall fills in as each recorded call is answered from the file.
+The check under it compares the replay with the recording. Below it you can
+compare two tapes, ask the Trace Doctor about a tape, record your own with your
+own key, or open a tape file someone sent you.
 
 ## Record a new tape
 
@@ -87,14 +97,22 @@ question after a change that hits the one-call-per-partner limit) and `doctor`
 
 ```sh
 npm test             # unit tests: keys, router, digest, diff, doctor rules, sample tapes, networks
-npm run test:e2e     # every sample tape replayed twice in Chromium and in Firefox
+npm run test:e2e     # every sample tape replayed in Chromium and Firefox, and the deck driven like a visitor
+npm run check        # networks match their sources, doctor rules match, tapes valid, no keys or local paths
+npm run test:live    # with OPENROUTER_API_KEY set: record in the page, download, replay elsewhere with no key
 ```
 
 The end-to-end tests run with no key and serve the site without its demo
-folder, so no partner site exists. They pass only if every replay reproduces
-the recorded transcript digest and answer, and the server log shows no model
-call, no partner request and no Authorization header. The first run needs
+folder, so no partner site exists. Each tape is replayed on two servers whose
+addresses differ in length, as a recorded tape and the site that plays it
+usually do. A replay passes only if it reproduces the recorded transcript
+digest and answer, and the server log shows no model call, no partner request
+and no Authorization header. The first run needs
 `npx playwright install chromium firefox`.
+
+If the canonical transcript changes shape, `npm run redigest -- site/tapes/*.tape.json`
+recomputes the stored digests. It only rewrites a tape whose replay still
+answers every recorded call and gives the recorded answer.
 
 ## Tape format (`tape/1`)
 
@@ -122,8 +140,9 @@ site/                 the static site
   agent-manifest.json the site's manifest (MVP profile 0.3)
   demos/              a garden planner network and two partner sites
   runtime/            the open agentic web browser runtime (Apache-2.0)
-scripts/              recorder, rule generator, test harness, vendored tools
-test/                 unit and end-to-end tests
+  fonts/              IBM Plex Sans and Plex Mono (SIL Open Font License)
+scripts/              recorder, checks, rule generator, test harness, vendored tools
+test/                 unit, end-to-end and live (key needed) tests
 ```
 
 ## Limits
@@ -138,4 +157,5 @@ test/                 unit and end-to-end tests
 ## License
 
 MIT for TAPE's own code (see `LICENSE`). The runtime and the vendored tools are
-Apache-2.0 (see `NOTICE`).
+Apache-2.0 (see `NOTICE`). The IBM Plex fonts are under the SIL Open Font
+License 1.1 (`site/fonts/OFL.txt`).

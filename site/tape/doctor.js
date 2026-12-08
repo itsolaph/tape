@@ -101,7 +101,8 @@ export function diagnoseTape(tape) {
     partial,
     usage: { partnerCalls, agentCalls, elapsedMs },
     verdict: hits.length
-      ? `Stopped by ${hits.length === 1 ? "a limit" : hits.length + " limits"}: ${[...new Set(hits.map((h) => h.limit))].join("; ")}.`
+      // A limit turns one call into a "Skipped" result and the run goes on.
+      ? `${hits.length === 1 ? "A limit skipped a call" : `Limits skipped ${hits.length} calls`}: ${[...new Set(hits.map((h) => h.limit))].join("; ")}.`
       : close.length
         ? "No limit was hit, but the run came close."
         : "No limit was hit.",

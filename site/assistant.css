@@ -1,5 +1,5 @@
 /* Assistant layout. Append to the site's stylesheet and set the colors to the site's palette. */
-.assistant { margin-top: 48px; }
+.assistant { margin-top: 0; }
 
 /* The runtime reads these variables for its chat, settings and agent panels.
    The chat background below also uses --ns-bg. White text sits on --ns-primary (the
@@ -7,15 +7,15 @@
    (Send while a turn is steered), so give both at least 4.5:1 contrast with white.
    --ns-accent also underlines the chat header. */
 #agent-app {
-  --ns-font: system-ui, sans-serif;
-  --ns-bg: #ffffff;
-  --ns-fg: #1f2328;
-  --ns-primary: #2563eb;
-  --ns-accent: #2563eb;
-  --ns-border: #d0d7de;
-  --ns-panelbg: #ffffff;
-  --ns-msgbg: #f6f8fa;
-  --ns-muted: #59636e;
+  --ns-font: var(--font-sans);
+  --ns-bg: var(--canvas);
+  --ns-fg: var(--ink);
+  --ns-primary: var(--ink);
+  --ns-accent: var(--ink);
+  --ns-border: var(--hairline);
+  --ns-panelbg: var(--canvas);
+  --ns-msgbg: var(--wash);
+  --ns-muted: var(--muted);
 }
 
 .assistant-panels {
@@ -57,10 +57,10 @@
    their dark text. Keep the runtime's own backgrounds. */
 #agent-app .ns-devtoggle:not(.on):hover,
 #agent-app .ns-modal-close:hover { background: transparent; }
-#agent-app .ns-w-choice:disabled:hover { background: #fafbfc; }
+#agent-app .ns-w-choice:disabled:hover { background: var(--wash); }
 /* The runtime's message rule hides the partner consent card's own background, and its
    Decline label then has too little contrast. */
-#agent-app .ns-consent { background: #fffbeb; }
+#agent-app .ns-consent { background: var(--wash); }
 /* While a consent card waits, the status line above it already says "Contacting", though
    nothing has been sent. Hide it until the visitor answers. */
 #agent-app .ns-msgs:has(.ns-consent-actions) > .ns-turn-status { display: none; }
@@ -79,7 +79,7 @@ body > dialog h2 { margin: 0 0 12px; font: 700 1.25em system-ui, sans-serif; }
 body > dialog button { margin-right: 8px; }
 /* site.js's dialog: the details in two columns, and a plain decline button, so the two
    choices do not look the same. */
-.assistant-review { max-width: 640px; width: 85%; max-height: 85vh; overflow: auto; border: 1px solid #888; border-radius: 12px; padding: 24px; font: 16px system-ui, sans-serif; }
+.assistant-review { max-width: 640px; width: 85%; max-height: 85vh; overflow: auto; border: 1px solid var(--local); border-radius: 12px; padding: 24px; font: 16px system-ui, sans-serif; }
 .assistant-review dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 4px 16px; margin: 12px 0; }
 .assistant-review dt { font-weight: 600; }
 .assistant-review dd { margin: 0; overflow-wrap: anywhere; }
@@ -93,3 +93,12 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+
+#agent-app :focus-visible { outline: 2px solid var(--model); outline-offset: 2px; }
+
+/* The runtime's own panels are the cards here: the wrapper stays flat, and its
+   smallest text is lifted to a readable size. */
+.assistant-wrap { box-shadow: none; background: none; padding: 0; border: 0; }
+#agent-app .ns-hint, #agent-app #ns-profile-hint { font-size: 13px; line-height: 1.5; }
+#agent-app .ns-key-help { box-shadow: none; border: 0; padding-left: 0; padding-right: 0; background: none; }
+#agent-app .ns-key-help a small { font-size: 12px; }

@@ -1,1 +1,226 @@
-<!doctype html><meta charset="utf-8"><title>TAPE</title><p>TAPE</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TAPE: record, replay and diff agent network runs</title>
+  <meta name="description" content="Record one session of an agent network, replay it in any browser with no API key, compare two runs, and find out which limit cut a run short.">
+  <link rel="preload" href="fonts/IBMPlexSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="deck.css">
+  <link rel="stylesheet" href="assistant.css">
+  <script type="module" src="deck.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#player">Skip to the player</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="TAPE, back to top"><span class="brand-mark" aria-hidden="true"></span>TAPE</a>
+      <nav aria-label="Sections">
+        <a href="#diff">Diff</a>
+        <a href="#doctor">Trace Doctor</a>
+        <a href="#how">How it works</a>
+      </nav>
+      <a class="btn btn-secondary" href="#record">Record a tape</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap">
+        <h1 id="hero-title">Replay any agent run.</h1>
+        <p class="lede">No API key needed. TAPE saves one agent-network session as a file: every model call, every partner site and what each call cost. Play it back in any browser, compare it with the next run, and see which limit cut it short.</p>
+        <div class="actions">
+          <button class="btn btn-primary" type="button" id="hero-play">Play the sample tape</button>
+          <a class="link" href="#record">Or record your own</a>
+        </div>
+        <ul class="facts">
+          <li><strong>No key</strong> needed to replay</li>
+          <li><strong>Every hop</strong> on the tape, partners included</li>
+          <li><strong>Same digest</strong> in Chromium and Firefox</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" id="player" aria-labelledby="player-title">
+      <div class="wrap">
+        <div class="band-head">
+          <h2 class="band-title" id="player-title">Now loaded <strong id="tape-title">Loading the sample tapes…</strong></h2>
+          <div class="band-controls">
+            <label class="speed">Speed
+              <select id="speed">
+                <option value="1">Real time</option>
+                <option value="4">4× faster</option>
+                <option value="0">Instant</option>
+              </select>
+            </label>
+            <button class="btn btn-play" type="button" id="play" disabled>Play</button>
+          </div>
+        </div>
+        <fieldset class="tapes" id="tape-list"><legend class="skip">Choose a tape</legend></fieldset>
+        <p class="question" id="tape-question"></p>
+        <ul class="legend" aria-label="Colours in the timeline">
+          <li><i style="background: var(--local)"></i>Agent or tool in this browser</li>
+          <li><i style="background: var(--model)"></i>Model call</li>
+          <li><i style="background: var(--partner)"></i>Partner site</li>
+          <li><i style="background: var(--limit)"></i>Limit hit, call skipped</li>
+          <li><b class="tick" aria-hidden="true">✓</b>Answered from the tape</li>
+        </ul>
+        <div class="waterfall" id="waterfall">
+          <div class="wf-axis" aria-hidden="true"><span>Step</span><div class="ticks" id="ticks"></div><span class="r">Tokens</span><span class="r">Cost</span></div>
+          <div class="wf-body" id="rows" role="list"></div>
+          <div class="wf-total" id="totals"></div>
+        </div>
+        <div class="verify" id="verify" role="status">Press Play to replay this run from the tape. Nothing goes to a model or a partner site.</div>
+      </div>
+    </section>
+
+    <section class="answer-block" aria-labelledby="answer-title">
+      <div class="wrap">
+        <div class="answer">
+          <div class="answer-main">
+            <div class="badges" id="answer-badges"></div>
+            <h3 id="answer-title">Answer on the tape</h3>
+            <p id="answer-text"></p>
+          </div>
+          <dl class="answer-facts" id="answer-facts" aria-label="About this tape"></dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="diff" aria-labelledby="diff-title">
+      <div class="wrap">
+        <h2 id="diff-title">See what a change did to the run</h2>
+        <p class="intro">Record the same question before and after you change a network, then compare the two tapes: calls, partners, tokens, cost, limits and the answer itself.</p>
+        <div class="diff-pick">
+          <label class="field">Before<select id="diff-a"></select></label>
+          <label class="field">After<select id="diff-b"></select></label>
+        </div>
+        <div class="diff-grid">
+          <div class="diff-left">
+            <table class="numbers" id="diff-numbers">
+              <caption class="skip">Numbers for both tapes</caption>
+              <thead><tr><th scope="col">Per message</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <details class="lines" id="diff-lines">
+              <summary>Transcript lines that differ</summary>
+              <pre></pre>
+            </details>
+          </div>
+          <div>
+            <ul class="change-list" id="diff-changes"></ul>
+            <div class="words" id="diff-words"><h3>Answer, word by word</h3><p></p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="doctor" aria-labelledby="doctor-title">
+      <div class="wrap">
+        <h2 id="doctor-title">Find out why an answer came back partial</h2>
+        <p class="intro">Each message may use 4 partner calls, 1 call per partner, 24 agent invocations and 90 seconds. A call past a limit is refused, the reason comes back as one line inside a tool result, and the run goes on without it. The Trace Doctor reads a tape, names the limit and the call that hit it, and says what to change.</p>
+        <div class="doctor">
+          <div>
+            <label class="field">Tape to check<select id="doctor-tape"></select></label>
+            <p class="verdict" id="doctor-verdict"></p>
+            <ul class="usage" id="doctor-usage"></ul>
+            <ul class="hits" id="doctor-hits"></ul>
+          </div>
+          <div class="agent-answer">
+            <h3>Ask the Trace Doctor agent</h3>
+            <p class="small">The Trace Doctor is also an agent network that other sites can call. This is its answer about the changed garden run, replayed from a tape.</p>
+            <p class="doctor-q" id="doctor-question"></p>
+            <button class="btn btn-primary" type="button" id="doctor-play">Replay its answer</button>
+            <p class="out" id="doctor-out" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="record" aria-labelledby="record-title">
+      <div class="wrap">
+        <h2 id="record-title">Record your own tape</h2>
+        <p class="intro">Recording runs the network live with your own key for an OpenAI-compatible router. The key stays in this page’s memory for one session and is never stored. Before you can download the tape, it is checked for the key and replayed once without it.</p>
+        <div class="record">
+          <form id="record-form" novalidate>
+            <label class="field">Network
+              <select id="rec-site">
+                <option value="demos/garden/">Garden planner, with two partner sites</option>
+                <option value="demos/garden-v2/">Garden planner after a change</option>
+                <option value="">Trace Doctor</option>
+              </select>
+            </label>
+            <label class="field">Question
+              <textarea id="rec-query" required></textarea>
+            </label>
+            <label class="field">Your router key
+              <input id="rec-key" type="password" autocomplete="off" spellcheck="false" required aria-describedby="rec-key-hint">
+            </label>
+            <p class="hint" id="rec-key-hint">Sent only to the router named in the network’s manifest, as the runtime does for any visitor key.</p>
+            <div class="row">
+              <button class="btn btn-primary" type="submit" id="rec-go">Record the session</button>
+              <button class="btn btn-secondary" type="button" id="rec-download" hidden>Download the tape</button>
+            </div>
+            <p class="status" id="rec-status" role="status"></p>
+          </form>
+          <div class="open-tape">
+            <h3>Open a tape</h3>
+            <p>Play a tape someone sent you. It is checked before anything uses it, and it replays without a key.</p>
+            <div class="file-pick">
+              <input id="open-file" class="file-input" type="file" accept=".json,application/json">
+              <label class="btn btn-secondary" for="open-file">Choose a tape file</label>
+              <span class="file-name" id="open-name">No file chosen</span>
+            </div>
+            <ul id="open-errors"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title">How replay works</h2>
+        <ol class="steps">
+          <li><h3>Record</h3><p>A service worker sits in front of the model router and the network files. It passes each request on and keeps a copy of the request and its response. Request headers, where your key travels, are never kept.</p></li>
+          <li><h3>Key by content</h3><p>Each request is keyed by what it asks: the body with its keys sorted and this site’s address replaced by a placeholder. The order parallel calls arrive in does not matter.</p></li>
+          <li><h3>Replay</h3><p>The runtime is pointed at a router on this site. The service worker answers each request from the tape, each recorded model call once, and nothing goes to the network.</p></li>
+          <li><h3>Check</h3><p>The replayed run’s transcript, without times and ids, is hashed. It must equal the digest on the tape, or the player says which request missed.</p></li>
+        </ol>
+        <div class="spec">
+          <div><h3>Open agentic web, profile 0.3</h3><p>A static site: data-only network files, an agent manifest and the browser runtime. There is no server code.</p></div>
+          <div><h3>One file per session</h3><p>A tape is JSON: the question, every exchange with its keys, the timeline, the transcript digest and a usage summary with cost.</p></div>
+          <div><h3>Tested in two browsers</h3><p>Every sample tape replays twice in Chromium and twice in Firefox with no key and no partner site, and must reproduce its digest.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="assistant" class="assistant section" aria-labelledby="assistant-heading">
+      <div class="wrap">
+        <h2 id="assistant-heading">Ask the Trace Doctor</h2>
+        <p class="intro">Paste a line from a run that came back partial, such as a “Skipped …” message, and it says which limit was hit and what to change.</p>
+        <div class="assistant-wrap">
+          <p class="assistant-note">Your messages go to the model provider you choose in the settings below. The Trace Doctor has no actions, so nothing on this page changes without you.</p>
+          <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. The player above still works.</p>
+          <div id="agent-app">
+            <div data-ns-slot="header"></div>
+            <div class="assistant-panels">
+              <div data-ns-slot="chat"></div>
+              <div data-ns-slot="agents"></div>
+            </div>
+            <div data-ns-slot="settings"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>TAPE is open source under the MIT License. It runs the open agentic web reference runtime unmodified (Apache-2.0) and uses the IBM Plex typefaces (SIL Open Font License).</p>
+      <p>The sample tapes were recorded with openai/gpt-4o-mini through an OpenAI-compatible router.</p>
+    </div>
+  </footer>
+</body>
+</html>
