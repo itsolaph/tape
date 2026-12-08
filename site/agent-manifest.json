@@ -1,0 +1,69 @@
+{
+  "brand": "TAPE",
+  "networks": [
+    {
+      "name": "trace_doctor",
+      "front_man": "trace_doctor",
+      "hocon": "./trace_doctor.network.json",
+      "description": "Explains why an agent-network run stopped at a partner, call, depth or time limit, and how to fix it.",
+      "tags": [
+        "agentified-website",
+        "developer-tools",
+        "tracing",
+        "replay"
+      ],
+      "sample_queries": [
+        "My run says: Skipped Ferry desk: the per-query limit of 4 third-party calls was reached. Why, and how do I fix it?",
+        "A partner answered after 95 seconds and my answer was cut short. What happened?",
+        "What are the limits for one visitor message on the open agentic web?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "The Trace Doctor answers from its own rules and calls no partners."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "trace_doctor",
+    "front_man": "trace_doctor",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "trace_doctor",
+        "front_man": "trace_doctor",
+        "aliases": [
+          "trace_doctor",
+          "trace_doctor"
+        ],
+        "url": "trace_doctor"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "theme": {
+    "primary": "#e8572a"
+  }
+}

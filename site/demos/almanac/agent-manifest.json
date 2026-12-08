@@ -1,0 +1,62 @@
+{
+  "brand": "Hillside Almanac (TAPE demo)",
+  "networks": [
+    {
+      "name": "almanac",
+      "front_man": "almanac_desk",
+      "hocon": "./almanac.network.json",
+      "description": "A partner almanac: day weather and night frost for the hillside allotments.",
+      "tags": [
+        "agentified-website",
+        "tape-demo"
+      ],
+      "sample_queries": [
+        "Will there be frost on the hillside allotments on Saturday night?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "almanac",
+    "front_man": "almanac_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "almanac",
+        "front_man": "almanac_desk",
+        "aliases": [
+          "almanac",
+          "almanac_desk"
+        ],
+        "url": "almanac"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

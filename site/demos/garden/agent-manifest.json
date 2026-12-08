@@ -1,0 +1,62 @@
+{
+  "brand": "Hillside Community Garden (TAPE demo)",
+  "networks": [
+    {
+      "name": "garden_planner",
+      "front_man": "garden_planner",
+      "hocon": "./garden_planner.network.json",
+      "description": "Plans a sowing weekend for a community garden, with an almanac and a seed library as partner sites.",
+      "tags": [
+        "agentified-website",
+        "tape-demo"
+      ],
+      "sample_queries": [
+        "Bed 3 is free this weekend. What can we sow there on Saturday, and will it need a cover at night?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "Demo site: calls the almanac and the seed library demo sites."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "garden_planner",
+    "front_man": "garden_planner",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "garden_planner",
+        "front_man": "garden_planner",
+        "aliases": [
+          "garden_planner",
+          "garden_planner"
+        ],
+        "url": "garden_planner"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

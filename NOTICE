@@ -1,0 +1,16 @@
+TAPE
+Copyright (c) 2026 The TAPE contributors. Licensed under the MIT License (LICENSE).
+
+This project includes unmodified or adapted files from the open agentic web
+reference implementation (repository "agentic-web", commit 84e1350), licensed
+under the Apache License, Version 2.0. A copy of that license is in
+site/runtime/LICENSE.txt.
+
+  site/runtime/                      the browser runtime, unmodified
+  scripts/vendor/serve_site.mjs      local static server, unmodified
+  scripts/vendor/build_network.mjs   network builder and checker, unmodified
+  scripts/templates/network.hocon    network template, unmodified
+  site/site.js, site/assistant.css   assistant mount, adapted from the
+                                     agentify-website templates (the page
+                                     object import and the irreversible
+                                     action dialogs were removed)

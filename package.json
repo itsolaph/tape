@@ -1,0 +1,21 @@
+{
+  "name": "tape-agent-recorder",
+  "version": "0.1.0",
+  "description": "Record an agent-network session to a tape, replay it with no API key, diff two tapes, and ask the Trace Doctor why a run stopped.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "serve": "node scripts/vendor/serve_site.mjs site --port 4173",
+    "check": "node scripts/check.mjs",
+    "test": "node --test test/unit/",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e/",
+    "record": "node scripts/record.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

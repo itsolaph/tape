@@ -1,0 +1,62 @@
+{
+  "brand": "Hillside Seed Library (TAPE demo)",
+  "networks": [
+    {
+      "name": "seed_library",
+      "front_man": "librarian",
+      "hocon": "./seed_library.network.json",
+      "description": "A partner seed library: what is in stock and when it can be sown.",
+      "tags": [
+        "agentified-website",
+        "tape-demo"
+      ],
+      "sample_queries": [
+        "Which seeds can we sow outdoors this weekend?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "seed_library",
+    "front_man": "librarian",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "seed_library",
+        "front_man": "librarian",
+        "aliases": [
+          "seed_library",
+          "librarian"
+        ],
+        "url": "seed_library"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}
