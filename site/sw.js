@@ -114,8 +114,11 @@ async function record(event, req, kind, keys, id) {
   const startMs = Date.now() - state.armedAt;
   tell({ type: "request", id, kind, url: keys.url, startMs });
   let response;
+  const target = (kind === "get" && SCOPE !== SITE.origin + "/" && req.url.startsWith(SITE.origin + "/demos/"))
+    ? SCOPE + req.url.slice(SITE.origin.length + 1)
+    : req;
   try {
-    response = await fetch(req);
+    response = await fetch(target);
   } catch (error) {
     const endMs = Date.now() - state.armedAt;
     keep({ id, kind, method: req.method, url: keys.url, key: keys.key, looseKey: keys.looseKey,
@@ -153,10 +156,11 @@ async function replay(req, kind, keys, id) {
   // the deck's manifest when it is pointed at the replay router) is read live.
   // Model calls, partner sites and demo sites never are.
   const deckFile = kind === "get" && req.url.startsWith(SCOPE) && !req.url.startsWith(SCOPE + "demos/");
-  if (!found && deckFile) {
+  const subpathManifestProbe = kind === "get" && SCOPE !== SITE.origin + "/" && req.url === SITE.origin + "/agent-manifest.json";
+  if (!found && (deckFile || subpathManifestProbe)) {
     served.push({ id, kind, url: keys.url, key: keys.key, hit: false, live: true, at });
     tell({ type: "live", id, kind, url: keys.url, at });
-    return fetch(req);
+    return fetch(subpathManifestProbe ? SCOPE + "agent-manifest.json" : req);
   }
   if (!found) {
     served.push({ id, kind, url: keys.url, key: keys.key, hit: false, at });

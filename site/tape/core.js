@@ -74,6 +74,9 @@ export function normalizeHost(text, site) {
   let out = String(text);
   if (site) {
     out = out.split(site.base).join("{site}/");
+    if (site.base !== site.origin + "/") {
+      out = out.split(site.origin + "/demos/").join("{site}/demos/");
+    }
     out = out.split(site.origin).join("{origin}");
     out = out.split(site.host).join("{host}");
   }

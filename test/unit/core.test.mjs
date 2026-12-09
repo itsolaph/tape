@@ -140,3 +140,10 @@ test("normalizeSiteUrl cleans directory, index, and manifest URLs and rejects un
   assert.throws(() => normalizeSiteUrl("javascript:alert(1)"), /Only http/);
   assert.throws(() => normalizeSiteUrl("ftp://example.org/site"), /Only http/);
 });
+
+test("subpath hosting normalises root-relative demo URLs to {site}/demos/", async () => {
+  const sub = siteInfo("https://example.org/tape/");
+  assert.equal(normalizeHost("https://example.org/demos/almanac/agent-manifest.json", sub), "{site}/demos/almanac/agent-manifest.json");
+  const k = await requestKeys({ method: "GET", url: "https://example.org/demos/almanac/agent-manifest.json", site: sub });
+  assert.equal(k.key, "GET {site}/demos/almanac/agent-manifest.json");
+});
