@@ -22,7 +22,16 @@
         <a href="#doctor">Trace Doctor</a>
         <a href="#how">How it works</a>
       </nav>
-      <a class="btn btn-secondary" href="#record">Record a tape</a>
+      <details class="mobile-nav" id="mobile-nav">
+        <summary class="btn btn-secondary">Menu</summary>
+        <div class="mobile-nav-panel" role="navigation" aria-label="Sections">
+          <a href="#diff">Diff</a>
+          <a href="#doctor">Trace Doctor</a>
+          <a href="#how">How it works</a>
+          <a href="#record">Record a tape</a>
+        </div>
+      </details>
+      <a class="btn btn-secondary top-cta" href="#record">Record a tape</a>
     </div>
   </header>
 
@@ -94,9 +103,22 @@
         <h2 id="diff-title">See what a change did to the run</h2>
         <p class="intro">Record the same question before and after you change a network, then compare the two tapes: calls, partners, tokens, cost, limits and the answer itself.</p>
         <div class="diff-pick">
-          <label class="field">Before<select id="diff-a"></select></label>
-          <label class="field">After<select id="diff-b"></select></label>
+          <div class="diff-pick-slot">
+            <label class="field">Before<select id="diff-a"></select></label>
+            <div class="file-pick">
+              <input id="diff-open-a" class="file-input" type="file" accept=".json,application/json">
+              <label class="btn btn-secondary btn-compact" for="diff-open-a">Load file…</label>
+            </div>
+          </div>
+          <div class="diff-pick-slot">
+            <label class="field">After<select id="diff-b"></select></label>
+            <div class="file-pick">
+              <input id="diff-open-b" class="file-input" type="file" accept=".json,application/json">
+              <label class="btn btn-secondary btn-compact" for="diff-open-b">Load file…</label>
+            </div>
+          </div>
         </div>
+        <p class="status diff-file-error" id="diff-file-error" role="status" hidden></p>
         <div class="diff-grid">
           <div class="diff-left">
             <table class="numbers" id="diff-numbers">
@@ -150,8 +172,15 @@
                 <option value="demos/garden/">Garden planner, with two partner sites</option>
                 <option value="demos/garden-v2/">Garden planner after a change</option>
                 <option value="">Trace Doctor</option>
+                <option value="__custom__">Any public agentic website (by URL)</option>
               </select>
             </label>
+            <div class="field-url" id="rec-url-wrap" hidden>
+              <label class="field">Site URL
+                <input id="rec-url" type="url" placeholder="https://example.org/agent-site/" autocomplete="off" spellcheck="false">
+              </label>
+              <button class="btn btn-secondary" type="button" id="rec-probe">Check site</button>
+            </div>
             <label class="field">Question
               <textarea id="rec-query" required></textarea>
             </label>

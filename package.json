@@ -12,12 +12,17 @@
     "test:e2e": "node --test --test-concurrency=1 test/e2e/",
     "record": "node scripts/record.mjs",
     "test:live": "node --test test/live/",
-    "redigest": "node scripts/redigest.mjs"
+    "redigest": "node scripts/redigest.mjs",
+    "diff": "node scripts/tape-cli.mjs diff",
+    "doctor": "node scripts/tape-cli.mjs doctor"
   },
   "devDependencies": {
     "playwright": "1.65.1"
   },
   "engines": {
     "node": ">=20"
+  },
+  "bin": {
+    "tape": "scripts/tape-cli.mjs"
   }
 }

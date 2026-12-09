@@ -159,3 +159,16 @@ test/                 unit, end-to-end and live (key needed) tests
 MIT for TAPE's own code (see `LICENSE`). The runtime and the vendored tools are
 Apache-2.0 (see `NOTICE`). The IBM Plex fonts are under the SIL Open Font
 License 1.1 (`site/fonts/OFL.txt`).
+
+## Record any public agentic website & CLI tooling
+
+- **Record by URL:** In the Record section, choose *Any public agentic website (by URL)*, paste any Profile 0.3 site URL (with CORS-open `agent-manifest.json`), click **Check site** to inspect its manifest and router host, then record and verify an offline `.tape.json` file.
+- **Diff local tapes in browser or CI:** Load any two `.tape.json` files directly in the Diff section, or run the bundled CLI:
+
+```bash
+npm run diff -- site/tapes/garden.tape.json site/tapes/garden-v2.tape.json --markdown --fail-on-limit
+npm run doctor -- site/tapes/garden-v2.tape.json
+node scripts/tape-cli.mjs check site/tapes/*.tape.json
+```
+
+See [docs/TAPE.md](docs/TAPE.md) for the `tape/1` format specification.

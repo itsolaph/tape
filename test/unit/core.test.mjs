@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  stable, siteInfo, normalizeHost, rebase, requestKeys, checkTape, findSecrets,
+  stable, siteInfo, normalizeSiteUrl, normalizeHost, rebase, requestKeys, checkTape, findSecrets,
   usageOf, formatUsd, transcriptDigest, transcriptLines, summarize,
 } from "../../site/tape/core.js";
 import { trace } from "./helpers.mjs";
@@ -128,4 +128,15 @@ test("summarize counts partners other than the recorded site", () => {
   assert.equal(s.files, 2);
   assert.equal(s.promptTokens, 10);
   assert.equal(s.elapsedMs, 31);
+});
+
+test("normalizeSiteUrl cleans directory, index, and manifest URLs and rejects unsafe schemes", () => {
+  assert.equal(normalizeSiteUrl("https://example.org/app").base, "https://example.org/app/");
+  assert.equal(normalizeSiteUrl("https://example.org/app/").manifestUrl, "https://example.org/app/agent-manifest.json");
+  assert.equal(normalizeSiteUrl("https://example.org/app/agent-manifest.json?v=1#top").base, "https://example.org/app/");
+  assert.equal(normalizeSiteUrl("https://example.org/app/index.html").base, "https://example.org/app/");
+  assert.throws(() => normalizeSiteUrl(""), /Enter the URL/);
+  assert.throws(() => normalizeSiteUrl("not a url"), /full http/);
+  assert.throws(() => normalizeSiteUrl("javascript:alert(1)"), /Only http/);
+  assert.throws(() => normalizeSiteUrl("ftp://example.org/site"), /Only http/);
 });

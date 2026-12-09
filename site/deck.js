@@ -5,7 +5,7 @@
 // nodes, never as markup.
 
 import { connectRouter, runSession, verifyReplay, makeTape, assertClean, onRouterEvent, DECK } from "./tape/session.js";
-import { checkTape, findSecrets, summarize, rebase, formatUsd, LIMITS } from "./tape/core.js";
+import { checkTape, findSecrets, summarize, rebase, formatUsd, normalizeSiteUrl, LIMITS } from "./tape/core.js";
 import { rowsOf, joinEntries } from "./tape/timeline.js";
 import { diffTapes, describeDiff, wordOverlap } from "./tape/diff.js";
 import { diagnoseTape } from "./tape/doctor.js";
@@ -419,18 +419,71 @@ function recordStatus(text, isError = false) {
 // The key goes to the router the chosen network's manifest names; say which.
 // Read only once the visitor starts on the form: viewing and replaying tapes
 // never touches a network's site.
-const routerHosts = new Map();
-async function showRouterHost() {
+const isCustomSite = () => $("#rec-site").value === "__custom__";
+
+function syncSiteMode() {
+  const custom = isCustomSite();
+  $("#rec-url-wrap").hidden = !custom;
+  if (!custom) fillQuery();
+}
+
+function resolveTargetSite() {
+  if (!isCustomSite()) return { base: new URL($("#rec-site").value, DECK.base).href, custom: false, host: DECK.host };
+  const info = normalizeSiteUrl($("#rec-url").value);
+  return { base: info.base, custom: true, host: info.host };
+}
+
+const manifestCache = new Map();
+async function inspectSiteManifest(siteBase) {
+  if (!manifestCache.has(siteBase)) {
+    const response = await fetch(new URL("agent-manifest.json", siteBase));
+    if (!response.ok) throw new Error(`HTTP ${response.status} reading agent-manifest.json`);
+    const manifest = await response.json();
+    const router = manifest?.llm_router;
+    const routerUrl = router?.byok_router || router?.base_url || "";
+    if (!routerUrl) throw new Error("Manifest has no llm_router.byok_router or base_url.");
+    const host = new URL(routerUrl).host;
+    const first = Array.isArray(manifest.networks) ? manifest.networks[0] : null;
+    const name = first?.name || manifest.brand || new URL(siteBase).host;
+    const sampleQuery = Array.isArray(first?.sample_queries) ? first.sample_queries[0] || "" : "";
+    manifestCache.set(siteBase, { host, name, brand: manifest.brand || "", sampleQuery });
+  }
+  return manifestCache.get(siteBase);
+}
+
+async function showRouterHost({ explicit = false } = {}) {
   const hint = $("#rec-key-hint");
+  if (isCustomSite()) {
+    const raw = $("#rec-url").value.trim();
+    if (!raw) {
+      hint.textContent = "Enter a public agentic website URL (profile 0.3, CORS open) and click Check site.";
+      return;
+    }
+    let info;
+    try {
+      info = normalizeSiteUrl(raw);
+    } catch (error) {
+      hint.textContent = error.message;
+      if (explicit) recordStatus(error.message, true);
+      return;
+    }
+    try {
+      const meta = await inspectSiteManifest(info.base);
+      const label = meta.brand && meta.brand !== meta.name ? `${meta.brand} (${meta.name})` : meta.name;
+      hint.textContent = `Found ${label} · key sent only to ${meta.host}, named in its manifest.`;
+      if (meta.sampleQuery && !$("#rec-query").dataset.edited) $("#rec-query").value = meta.sampleQuery;
+      if (explicit) recordStatus(`Ready to record ${label} at ${info.host}.`);
+    } catch (error) {
+      const msg = `Could not read ${info.manifestUrl} (${error.message}). Check that the site publishes agent-manifest.json with CORS enabled.`;
+      hint.textContent = msg;
+      if (explicit) recordStatus(msg, true);
+    }
+    return;
+  }
   const site = $("#rec-site").value;
   try {
-    if (!routerHosts.has(site)) {
-      const response = await fetch(new URL(site + "agent-manifest.json", DECK.base));
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const router = (await response.json()).llm_router;
-      routerHosts.set(site, new URL(router.byok_router || router.base_url).host);
-    }
-    hint.textContent = `Sent only to ${routerHosts.get(site)}, the router this network’s manifest names.`;
+    const meta = await inspectSiteManifest(new URL(site, DECK.base).href);
+    hint.textContent = `Sent only to ${meta.host}, the router this network’s manifest names.`;
   } catch {
     hint.textContent = "Sent only to the router named in the network’s manifest.";
   }
@@ -448,9 +501,15 @@ async function record(event) {
   const keyBox = $("#rec-key");
   const key = keyBox.value.trim();
   const query = $("#rec-query").value.trim();
+  let target;
+  try {
+    target = resolveTargetSite();
+  } catch (error) {
+    return recordStatus(error.message, true);
+  }
   if (!query) return recordStatus("Write a question for the network first.", true);
   if (!key) return recordStatus("Recording needs your router key. Replaying a tape does not.", true);
-  const site = new URL($("#rec-site").value, DECK.base).href;
+  const site = target.base;
   recorded = null;
   $("#rec-download").hidden = true;
   setBusy(true, $("#rec-go"), "Recording");
@@ -470,7 +529,10 @@ async function record(event) {
     }
     recorded = tape;
     setBusy(false, $("#rec-go"));
-    const entry = addTape(tape, "Your recording");
+    const label = target.custom
+      ? `${target.host} · ${tape.session.network || "site"}`.slice(0, 32)
+      : "Your recording";
+    const entry = addTape(tape, label);
     select(entry.id);
     recordStatus(`Recorded and checked: ${count(tape.summary.modelCalls, "model call")}, ${usd(tape.summary.costNano)}. It is loaded in the player.`);
     $("#rec-download").hidden = false;
@@ -492,31 +554,55 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+async function parseTapeFile(file) {
+  let tape;
+  try {
+    tape = JSON.parse(await file.text());
+  } catch {
+    return { errors: ["This file is not JSON, so it is not a tape."] };
+  }
+  const check = checkTape(tape);
+  if (!check.ok) return { errors: check.errors.slice(0, 6) };
+  if (findSecrets(JSON.stringify(tape)).length) {
+    return { errors: ["This tape contains something that looks like a key, so it was not opened."] };
+  }
+  const label = file.name.replace(/(\.tape)?\.json$/i, "").slice(0, 28) || "Opened tape";
+  return { tape, label };
+}
+
 async function openFile(event) {
   const file = event.target.files?.[0];
   const errors = $("#open-errors");
   errors.replaceChildren();
   $("#open-name").textContent = file ? file.name : "No file chosen";
   if (!file) return;
-  let tape;
-  try {
-    tape = JSON.parse(await file.text());
-  } catch {
-    errors.append(el("li", {}, "This file is not JSON, so it is not a tape."));
+  const parsed = await parseTapeFile(file);
+  if (parsed.errors) {
+    errors.append(...parsed.errors.map((line) => el("li", {}, line)));
     return;
   }
-  const check = checkTape(tape);
-  if (!check.ok) {
-    errors.append(...check.errors.slice(0, 6).map((line) => el("li", {}, line)));
-    return;
-  }
-  if (findSecrets(JSON.stringify(tape)).length) {
-    errors.append(el("li", {}, "This tape contains something that looks like a key, so it was not opened."));
-    return;
-  }
-  const entry = addTape(tape, file.name.replace(/(\.tape)?\.json$/i, "").slice(0, 28) || "Opened tape");
+  const entry = addTape(parsed.tape, parsed.label);
   select(entry.id);
   scrollToId("player");
+}
+
+async function openDiffFile(slot, event) {
+  const file = event.target.files?.[0];
+  const errNode = $("#diff-file-error");
+  errNode.hidden = true;
+  errNode.textContent = "";
+  if (!file) return;
+  const parsed = await parseTapeFile(file);
+  event.target.value = "";
+  if (parsed.errors) {
+    errNode.textContent = parsed.errors[0];
+    errNode.classList.add("is-error");
+    errNode.hidden = false;
+    return;
+  }
+  const entry = addTape(parsed.tape, parsed.label);
+  $(slot === "a" ? "#diff-a" : "#diff-b").value = entry.id;
+  renderDiff();
 }
 
 // ---------------------------------------------------------------------------
@@ -534,11 +620,18 @@ async function start() {
   $("#diff-a").addEventListener("change", renderDiff);
   $("#diff-b").addEventListener("change", renderDiff);
   $("#doctor-tape").addEventListener("change", renderDoctor);
-  $("#rec-site").addEventListener("change", () => { fillQuery(); showRouterHost(); });
+  $("#rec-site").addEventListener("change", () => { syncSiteMode(); showRouterHost(); });
+  $("#rec-probe").addEventListener("click", () => showRouterHost({ explicit: true }));
+  $("#rec-url").addEventListener("change", () => showRouterHost());
   $("#rec-query").addEventListener("input", (e) => { e.target.dataset.edited = "1"; });
   $("#record-form").addEventListener("submit", record);
   $("#rec-download").addEventListener("click", download);
   $("#open-file").addEventListener("change", openFile);
+  $("#diff-open-a").addEventListener("change", (e) => openDiffFile("a", e));
+  $("#diff-open-b").addEventListener("change", (e) => openDiffFile("b", e));
+  for (const link of document.querySelectorAll("#mobile-nav a")) {
+    link.addEventListener("click", () => { $("#mobile-nav").open = false; });
+  }
 
   // Register the router early, so the first Play does not wait for it.
   connectRouter().catch((error) => {

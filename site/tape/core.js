@@ -45,6 +45,29 @@ export function siteInfo(baseUrl) {
   return { base, origin: url.origin, host: url.host };
 }
 
+// Normalise a visitor-supplied public agentic site URL into a trailing-slash
+// base URL and its agent-manifest.json address. Accepts bare directories,
+// index.html links, or direct agent-manifest.json links.
+export function normalizeSiteUrl(raw) {
+  const text = String(raw || "").trim();
+  if (!text) throw new Error("Enter the URL of a public agentic website.");
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    throw new Error("Enter a full http:// or https:// website URL.");
+  }
+  if (!/^https?:$/.test(url.protocol)) {
+    throw new Error("Only http:// and https:// website URLs are supported.");
+  }
+  url.hash = "";
+  url.search = "";
+  url.pathname = url.pathname.replace(/\/(agent-manifest\.json|index\.html?)$/i, "/");
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
+  const base = url.href;
+  return { base, origin: url.origin, host: url.host, manifestUrl: base + "agent-manifest.json" };
+}
+
 // Replace the deck's own address with placeholders. Everything stored on a tape
 // passes through here, so a tape recorded on one host replays on any other.
 export function normalizeHost(text, site) {
