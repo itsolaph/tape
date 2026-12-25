@@ -1,0 +1,43 @@
+name: "TAPE Replay & Diff Gate"
+description: "Validate Open Agentic Web .tape.json files, run Trace Doctor limit checks, and post a before/after diff table to the GitHub Actions job summary."
+inputs:
+  tape:
+    description: "Path to the .tape.json file to validate (and diagnose with Trace Doctor)"
+    required: true
+  baseline:
+    description: "Optional baseline .tape.json file to diff against"
+    required: false
+    default: ""
+  fail-on-limit:
+    description: "Fail the workflow if the tape hits a Profile 0.3 limit or introduces a new limit hit"
+    required: false
+    default: "true"
+runs:
+  using: "composite"
+  steps:
+    - name: Run TAPE check & Trace Doctor
+      shell: bash
+      run: |
+        node "${{ github.action_path }}/../../../scripts/tape-cli.mjs" check "${{ inputs.tape }}"
+        if [ "${{ inputs.fail-on-limit }}" = "true" ]; then
+          node "${{ github.action_path }}/../../../scripts/tape-cli.mjs" doctor "${{ inputs.tape }}"
+        else
+          node "${{ github.action_path }}/../../../scripts/tape-cli.mjs" doctor "${{ inputs.tape }}" || true
+        fi
+    - name: Run TAPE diff (when baseline provided)
+      if: ${{ inputs.baseline != '' }}
+      shell: bash
+      run: |
+        ARGS=(diff "${{ inputs.baseline }}" "${{ inputs.tape }}" --markdown)
+        if [ "${{ inputs.fail-on-limit }}" = "true" ]; then
+          ARGS+=(--fail-on-limit)
+        fi
+        OUT=$(node "${{ github.action_path }}/../../../scripts/tape-cli.mjs" "${ARGS[@]}")
+        echo "$OUT"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          {
+            echo "## TAPE Regression Diff"
+            echo ""
+            echo "$OUT"
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi

@@ -18,6 +18,7 @@
     <div class="wrap">
       <a class="brand" href="#top" aria-label="TAPE, back to top"><span class="brand-mark" aria-hidden="true"></span>TAPE</a>
       <nav aria-label="Sections">
+        <a href="#hall">Hall of Tapes</a>
         <a href="#diff">Diff</a>
         <a href="#doctor">Trace Doctor</a>
         <a href="#how">How it works</a>
@@ -25,6 +26,7 @@
       <details class="mobile-nav" id="mobile-nav">
         <summary class="btn btn-secondary">Menu</summary>
         <div class="mobile-nav-panel" role="navigation" aria-label="Sections">
+          <a href="#hall">Hall of Tapes</a>
           <a href="#diff">Diff</a>
           <a href="#doctor">Trace Doctor</a>
           <a href="#how">How it works</a>
@@ -52,6 +54,19 @@
       </div>
     </section>
 
+    <section class="section hall-section" id="hall" aria-labelledby="hall-title">
+      <div class="wrap">
+        <div class="hall-head">
+          <div>
+            <h2 id="hall-title">Hall of Tapes</h2>
+            <p class="intro">Real public sites from the Open Agentic Web directory, recorded live and replayed here 100% offline with zero API keys and zero live partner requests.</p>
+          </div>
+          <a class="btn btn-secondary btn-compact" href="https://raw.githack.com/itsolaph/tape/main/caller/index.html" target="_blank" rel="noopener">Live 2nd-origin caller ↗</a>
+        </div>
+        <div class="hall-grid" id="hall-grid"></div>
+      </div>
+    </section>
+
     <section class="band" id="player" aria-labelledby="player-title">
       <div class="wrap">
         <div class="band-head">
@@ -64,6 +79,7 @@
                 <option value="0">Instant</option>
               </select>
             </label>
+            <button class="btn btn-tape-ghost" type="button" id="copy-link">Copy ?tape= link</button>
             <button class="btn btn-play" type="button" id="play" disabled>Play</button>
           </div>
         </div>
@@ -119,6 +135,11 @@
           </div>
         </div>
         <p class="status diff-file-error" id="diff-file-error" role="status" hidden></p>
+        <div class="diff-presets" aria-label="Quick comparisons">
+          <button class="btn btn-secondary btn-compact" type="button" id="preset-garden">Garden: before vs limit hit</button>
+          <button class="btn btn-secondary btn-compact" type="button" id="preset-swap">Deadline Desk: gpt-4o-mini vs gpt-4.1-mini (frozen swap)</button>
+        </div>
+        <div class="diff-bars" id="diff-bars" aria-label="Before and after visual span timeline"></div>
         <div class="diff-grid">
           <div class="diff-left">
             <table class="numbers" id="diff-numbers">
@@ -154,7 +175,10 @@
             <h3>Ask the Trace Doctor agent</h3>
             <p class="small">The Trace Doctor is also an agent network that other sites can call. This is its answer about the changed garden run, replayed from a tape.</p>
             <p class="doctor-q" id="doctor-question"></p>
-            <button class="btn btn-primary" type="button" id="doctor-play">Replay its answer</button>
+            <div class="row">
+              <button class="btn btn-primary" type="button" id="doctor-play">Replay its answer</button>
+              <a class="btn btn-secondary btn-compact" href="https://raw.githack.com/itsolaph/tape/main/caller/index.html" target="_blank" rel="noopener">Open 2nd-origin caller ↗</a>
+            </div>
             <p class="out" id="doctor-out" role="status"></p>
           </div>
         </div>
@@ -167,23 +191,54 @@
         <p class="intro">Recording runs the network live with your own key for an OpenAI-compatible router. The key stays in this page’s memory for one session and is never stored. Before you can download the tape, it is checked for the key and replayed once without it.</p>
         <div class="record">
           <form id="record-form" novalidate>
-            <label class="field">Network
-              <select id="rec-site">
-                <option value="demos/garden/">Garden planner, with two partner sites</option>
-                <option value="demos/garden-v2/">Garden planner after a change</option>
-                <option value="">Trace Doctor</option>
-                <option value="__custom__">Any public agentic website (by URL)</option>
-              </select>
-            </label>
-            <div class="field-url" id="rec-url-wrap" hidden>
-              <label class="field">Site URL
-                <input id="rec-url" type="url" placeholder="https://example.org/agent-site/" autocomplete="off" spellcheck="false">
-              </label>
-              <button class="btn btn-secondary" type="button" id="rec-probe">Check site</button>
+            <div class="mode-tabs" role="radiogroup" aria-label="Session mode">
+              <label><input type="radio" name="rec-mode" value="record" checked><span>Record live site</span></label>
+              <label><input type="radio" name="rec-mode" value="swap"><span>Freeze partners, swap model</span></label>
             </div>
-            <label class="field">Question
-              <textarea id="rec-query" required></textarea>
-            </label>
+            <div id="rec-live-fields">
+              <label class="field">Network
+                <select id="rec-site">
+                  <option value="demos/garden/">Garden planner, with two partner sites</option>
+                  <option value="demos/garden-v2/">Garden planner after a change</option>
+                  <option value="">Trace Doctor</option>
+                  <option value="__custom__">Any public agentic website (by URL)</option>
+                </select>
+              </label>
+              <div class="field-url" id="rec-url-wrap" hidden>
+                <label class="field">Site URL
+                  <input id="rec-url" type="url" placeholder="https://example.org/agent-site/" autocomplete="off" spellcheck="false">
+                </label>
+                <button class="btn btn-secondary" type="button" id="rec-probe">Check site</button>
+              </div>
+              <label class="field">Question
+                <textarea id="rec-query" required></textarea>
+              </label>
+            </div>
+            <div id="rec-swap-fields" hidden>
+              <label class="field">Base tape (partner &amp; manifest responses stay 100% frozen)
+                <select id="swap-base"></select>
+              </label>
+              <p class="hint">Partner fetches come strictly from the base tape (0 network hits to partner sites). Only LLM calls go live to the router &amp; model below, then TAPE opens the Before/After Diff automatically.</p>
+            </div>
+            <div class="rec-router-row">
+              <label class="field">LLM Router
+                <select id="rec-router">
+                  <option value="">Site manifest default</option>
+                  <option value="https://api.otari.ai/api/v1">Mozilla Otari (US — api.otari.ai/api/v1)</option>
+                  <option value="https://eu.api.otari.ai/api/v1">Mozilla Otari (EU — eu.api.otari.ai/api/v1)</option>
+                  <option value="https://openrouter.ai/api/v1">OpenRouter (openrouter.ai/api/v1)</option>
+                  <option value="__custom_router__">Custom OpenAI-compatible URL</option>
+                </select>
+              </label>
+              <label class="field">Model override (optional)
+                <input id="rec-model" type="text" placeholder="e.g. openai:gpt-4o-mini or openai/gpt-4.1-mini" autocomplete="off" spellcheck="false">
+              </label>
+            </div>
+            <div id="rec-router-custom-wrap" hidden>
+              <label class="field">Custom router base URL
+                <input id="rec-router-url" type="url" placeholder="https://api.otari.ai/api/v1" autocomplete="off" spellcheck="false">
+              </label>
+            </div>
             <label class="field">Your router key
               <input id="rec-key" type="password" autocomplete="off" spellcheck="false" required aria-describedby="rec-key-hint">
             </label>

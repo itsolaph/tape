@@ -50,9 +50,9 @@ function ask(message) {
   });
 }
 
-export async function arm(mode, { tape = null, speed = 0 } = {}) {
+export async function arm(mode, { tape = null, speed = 0, modelOverride = "" } = {}) {
   await connectRouter();
-  return ask({ type: "arm", mode, tape, speed });
+  return ask({ type: "arm", mode, tape, speed, modelOverride });
 }
 
 export async function dump() {
@@ -81,10 +81,14 @@ async function runtime() {
 }
 
 // mode "record": key is the visitor's own key, kept in memory for this call only.
+// mode "swap":   partner GET responses stay frozen from tape; model calls go live to routerOverride/modelOverride.
 // mode "replay": tape is a checked tape; speed 0 answers at once, 1 at recorded pace.
-export async function runSession({ mode, site = "", query = "", key = "", tape = null, speed = 0, onTrace = null }) {
-  if (mode === "record" && !key) throw new Error("Recording needs your own API key.");
-  if (mode === "replay") {
+export async function runSession({
+  mode, site = "", query = "", key = "", tape = null, speed = 0,
+  routerOverride = "", modelOverride = "", onTrace = null,
+}) {
+  if ((mode === "record" || mode === "swap") && !key) throw new Error("This run needs your own API key.");
+  if (mode === "replay" || mode === "swap") {
     const check = checkTape(tape);
     if (!check.ok) throw new Error("This tape is damaged: " + check.errors.slice(0, 3).join("; "));
     site = rebase(tape.session.site, DECK);
@@ -93,13 +97,13 @@ export async function runSession({ mode, site = "", query = "", key = "", tape =
   const { Engine, TraceBus } = await runtime();
   const trace = new TraceBus();
   if (onTrace) trace.addEventListener("event", (event) => onTrace(event.detail));
-  const armed = await arm(mode, { tape, speed });
+  const armed = await arm(mode, { tape, speed, modelOverride });
   const engine = new Engine({
     originUrl: site,
     trace,
     sandboxWorkerUrl: new URL("../runtime/sandbox-worker.js", import.meta.url).href,
-    byokKey: mode === "record" ? key : REPLAY_KEY,
-    routerOverride: mode === "replay" ? REPLAY_ROUTER : "",
+    byokKey: mode === "replay" ? REPLAY_KEY : key,
+    routerOverride: mode === "replay" ? REPLAY_ROUTER : (routerOverride || ""),
   });
   const consent = [];
   const decisions = [...(tape?.consent || [])];
@@ -186,20 +190,27 @@ export function timelineOf(traceExport, armedAt, base = DECK.base) {
   return order.map((span) => ({ ...span, endMs: span.endMs ?? span.startMs }));
 }
 
-export async function makeTape(result, { title = "", note = "", model = "" } = {}) {
-  if (result.mode !== "record") throw new Error("Only a recording makes a tape.");
+export async function makeTape(result, {
+  title = "", note = "", model = "", router = "", sourceUrl = "", sourceAuthor = "", swappedFrom = "",
+} = {}) {
+  if (result.mode !== "record" && result.mode !== "swap") throw new Error("Only a recording or model-swap makes a tape.");
+  const session = {
+    site: normalizeHost(result.site, DECK),
+    network: result.network,
+    query: result.query,
+    recordedOn: new Date().toISOString().slice(0, 10),
+    runtime: RUNTIME_ID,
+    model,
+  };
+  if (router) session.router = router;
+  if (sourceUrl) session.sourceUrl = sourceUrl;
+  if (sourceAuthor) session.sourceAuthor = sourceAuthor;
+  if (swappedFrom) session.swappedFrom = swappedFrom;
   const tape = {
     format: FORMAT,
     title: title || result.query.slice(0, 80),
     note,
-    session: {
-      site: normalizeHost(result.site, DECK),
-      network: result.network,
-      query: result.query,
-      recordedOn: new Date().toISOString().slice(0, 10),
-      runtime: RUNTIME_ID,
-      model,
-    },
+    session,
     answer: result.answer === null ? null : normalizeHost(result.answer, DECK),
     error: result.error === null ? null : normalizeHost(result.error, DECK),
     consent: result.consent,

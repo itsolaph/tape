@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="20" role="img" aria-label="TAPE: replay verified">
+  <title>TAPE: replay verified</title>
+  <rect width="48" height="20" fill="#18181b"/>
+  <rect x="48" width="98" height="20" fill="#0f766e"/>
+  <g fill="#ffffff" text-anchor="middle" font-family="IBM Plex Sans,DejaVu Sans,sans-serif" font-size="11" font-weight="600">
+    <text x="24" y="14">TAPE</text>
+    <text x="97" y="14">replay verified</text>
+  </g>
+</svg>

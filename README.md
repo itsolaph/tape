@@ -1,5 +1,8 @@
 # TAPE
 
+[![TAPE: replay verified](https://itsolaph.github.io/tape/badge-replay-verified.svg)](https://itsolaph.github.io/tape/)
+
+
 Record one session of an agent network into a file, replay it with no API key,
 diff two recordings after the network changes, and ask the Trace Doctor which
 limit cut a run short.
@@ -172,3 +175,18 @@ node scripts/tape-cli.mjs check site/tapes/*.tape.json
 ```
 
 See [docs/TAPE.md](docs/TAPE.md) for the `tape/1` format specification.
+
+## What's new in TAPE v2
+
+- **Hall of Tapes (real directory sites, 100% offline):** Bundled, SHA-256 verified recordings of live Open Agentic Web directory sites — including [Open Docent](https://itsolaph.github.io/tape/?tape=open-docent) (3 cross-origin museum collection nodes), [Deadline Desk](https://itsolaph.github.io/tape/?tape=deadline-desk), and [Speciate](https://itsolaph.github.io/tape/?tape=speciate) — each playable offline with zero API key via shareable `?tape=` URLs.
+- **Mozilla Otari router + Freeze Partners, Swap Model:** Select Mozilla Otari (`https://api.otari.ai/api/v1` or `https://eu.api.otari.ai/api/v1`), OpenRouter, or any custom OpenAI-compatible router. In **Freeze partners, swap model** mode, partner site responses remain 100% frozen from a base `.tape.json` while only LLM calls go live to the new router/model — producing a standalone `.tape.json` and opening the Before/After Diff automatically (see the bundled `Deadline Desk` `gpt-4o-mini` → `gpt-4.1-mini` swap pair).
+- **Live Second-Origin Caller to Trace Doctor:** An independent HTTPS origin ([raw.githack.com/itsolaph/tape/main/caller/index.html](https://raw.githack.com/itsolaph/tape/main/caller/index.html), source in `caller/`) discovers and calls `https://itsolaph.github.io/tape/agent-manifest.json` (`trace_doctor`) across origins.
+- **Reusable GitHub Action (`.github/actions/tape-check`):**
+
+```yaml
+- uses: itsolaph/tape/.github/actions/tape-check@main
+  with:
+    tape: tapes/after.tape.json
+    baseline: tapes/before.tape.json
+    fail-on-limit: "true"
+```

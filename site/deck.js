@@ -11,9 +11,50 @@ import { diffTapes, describeDiff, wordOverlap } from "./tape/diff.js";
 import { diagnoseTape } from "./tape/doctor.js";
 
 const SAMPLES = [
-  { file: "tapes/garden.tape.json", label: "Garden planner" },
-  { file: "tapes/garden-v2.tape.json", label: "After a change" },
-  { file: "tapes/doctor.tape.json", label: "Trace Doctor" },
+  { slug: "garden", file: "tapes/garden.tape.json", label: "Garden planner" },
+  { slug: "garden-v2", file: "tapes/garden-v2.tape.json", label: "After a change" },
+  { slug: "doctor", file: "tapes/doctor.tape.json", label: "Trace Doctor" },
+  { slug: "open-docent", file: "tapes/open-docent.tape.json", label: "Open Docent (3 museums)" },
+  { slug: "deadline-desk", file: "tapes/deadline-desk.tape.json", label: "Deadline Desk (gpt-4o-mini)" },
+  { slug: "deadline-desk-swap", file: "tapes/deadline-desk-swap.tape.json", label: "Deadline Desk (gpt-4.1-mini swap)" },
+];
+
+const HALL = [
+  {
+    slug: "open-docent",
+    file: "tapes/open-docent.tape.json",
+    name: "Open Docent",
+    author: "Alexdim06",
+    pill: "3 cross-origin museum nodes",
+    desc: "Multi-origin directory site querying Art Institute of Chicago, Cleveland Museum of Art, and The Met.",
+  },
+  {
+    slug: "deadline-desk",
+    file: "tapes/deadline-desk.tape.json",
+    name: "Deadline Desk",
+    author: "deadline-desk",
+    pill: "openai/gpt-4o-mini · 4 calls",
+    desc: "Live hackathon finder from the official directory, replayed offline with zero API key.",
+  },
+  {
+    slug: "deadline-desk-swap",
+    file: "tapes/deadline-desk-swap.tape.json",
+    name: "Deadline Desk · Frozen Swap",
+    author: "deadline-desk",
+    pill: "Frozen site · gpt-4.1-mini",
+    isSwap: true,
+    compareWith: "deadline-desk",
+    desc: "Partner & manifest fetches frozen bit-for-bit from the base tape; only LLM calls swapped to compare cost & drift.",
+  },
+  {
+    slug: "speciate",
+    file: "tapes/speciate.tape.json",
+    name: "Speciate",
+    author: "machmoon",
+    pill: "Small-model variants",
+    lazy: true,
+    desc: "Evolves model-fitted variants of agent networks scored on deterministic runtime traces.",
+  },
 ];
 
 const $ = (selector) => document.querySelector(selector);
@@ -71,11 +112,11 @@ function setBusy(on, button = null, text = "") {
 // ---------------------------------------------------------------------------
 // The tape list.
 
-function addTape(tape, label) {
+function addTape(tape, label, slug = "") {
   tape.timeline ||= [];
   tape.transcript ||= { digest: "", lines: [] };
   tape.summary ||= summarize(tape);
-  const entry = { id: `t${tapes.length}`, label, tape };
+  const entry = { id: `t${tapes.length}`, slug, label, tape };
   tapes.push(entry);
   renderTapeChoices();
   return entry;
@@ -89,11 +130,79 @@ function renderTapeChoices() {
     input.addEventListener("change", () => select(t.id));
     list.append(el("label", {}, input, el("span", {}, t.label)));
   }
-  for (const id of ["#diff-a", "#diff-b", "#doctor-tape"]) {
+  for (const id of ["#diff-a", "#diff-b", "#doctor-tape", "#swap-base"]) {
     const box = $(id);
+    if (!box) continue;
     const keep = box.value;
     box.replaceChildren(...tapes.map((t) => el("option", { value: t.id }, t.label)));
     if (keep && byId(keep)) box.value = keep;
+  }
+}
+
+async function ensureHallTape(item) {
+  let existing = tapes.find((t) => t.slug === item.slug);
+  if (existing) return existing;
+  const res = await fetch(item.file);
+  if (!res.ok) throw new Error(`${item.file}: HTTP ${res.status}`);
+  const tape = await res.json();
+  return addTape(tape, item.name, item.slug);
+}
+
+function renderHall() {
+  const grid = $("#hall-grid");
+  if (!grid) return;
+  grid.replaceChildren(...HALL.map((item) => {
+    const playBtn = el("button", { class: "btn btn-primary btn-compact", type: "button", "data-session": "" }, "Replay offline");
+    playBtn.addEventListener("click", async () => {
+      if (busy) return;
+      try {
+        const entry = await ensureHallTape(item);
+        select(entry.id);
+        scrollToId("player");
+        play();
+      } catch (err) {
+        $("#verify").replaceChildren(el("span", { class: "bad" }, String(err?.message || err)));
+      }
+    });
+    const actions = [playBtn];
+    if (item.compareWith) {
+      const cmpBtn = el("button", { class: "btn btn-secondary btn-compact", type: "button" }, "Compare swap");
+      cmpBtn.addEventListener("click", async () => {
+        const a = tapes.find((t) => t.slug === item.compareWith);
+        const b = await ensureHallTape(item);
+        if (a && b) {
+          $("#diff-a").value = a.id;
+          $("#diff-b").value = b.id;
+          renderDiff();
+          scrollToId("diff");
+        }
+      });
+      actions.push(cmpBtn);
+    }
+    const shareBtn = el("button", { class: "btn btn-secondary btn-compact", type: "button" }, "Copy ?tape=");
+    shareBtn.addEventListener("click", () => copyShareUrl(item.slug, shareBtn));
+    actions.push(shareBtn);
+    return el("article", { class: "hall-card" },
+      el("div", { class: "hall-card-top" },
+        el("span", { class: item.isSwap ? "hall-pill is-swap" : "hall-pill" }, item.pill),
+        el("h3", {}, item.name),
+        el("div", { class: "hall-meta" }, `by ${item.author} · ?tape=${item.slug}`),
+        el("p", { class: "hall-desc" }, item.desc)),
+      el("div", { class: "hall-actions" }, ...actions));
+  }));
+}
+
+async function copyShareUrl(slug, button) {
+  const url = new URL(location.href);
+  if (slug) url.searchParams.set("tape", slug);
+  else url.searchParams.delete("tape");
+  try {
+    await navigator.clipboard.writeText(url.href);
+    const prev = button.textContent;
+    button.textContent = "Copied!";
+    setTimeout(() => { button.textContent = prev; }, 1600);
+  } catch {
+    prompt("Shareable replay URL:", url.href);
   }
 }
 
@@ -329,10 +438,35 @@ const NUMBERS = [
   ["Time", "elapsedMs", seconds],
 ];
 
+function renderDiffBars(a, b) {
+  const host = $("#diff-bars");
+  if (!host) return;
+  const maxMs = Math.max(1, a.tape.summary?.elapsedMs || 0, b.tape.summary?.elapsedMs || 0);
+  const colorOf = (r) => r.kind === "model_call" ? "var(--model)" : r.kind === "remote_call" || r.kind === "remote_fetch" ? "var(--partner)" : /^Skipped/.test(r.result || "") ? "var(--limit)" : "var(--local)";
+  const rowFor = (prefix, entry) => {
+    const rows = rowsOf(entry.tape.timeline || []);
+    const segs = rows.map((r) => {
+      const left = Math.min(98, (r.startMs / maxMs) * 100);
+      const width = Math.max(1.2, ((Math.max(r.endMs, r.startMs + 40) - r.startMs) / maxMs) * 100);
+      return el("span", {
+        class: "diff-bar-seg",
+        style: `left:${left.toFixed(2)}%;width:${Math.min(100 - left, width).toFixed(2)}%;background:${colorOf(r)}`,
+        title: `${r.kind}: ${r.label || ""}`,
+      });
+    });
+    return el("div", { class: "diff-bar-row" },
+      el("span", { class: "diff-bar-label" }, `${prefix}: ${entry.label}`),
+      el("div", { class: "diff-bar-track" }, ...segs),
+      el("span", { class: "diff-bar-time" }, seconds(entry.tape.summary?.elapsedMs || 0)));
+  };
+  host.replaceChildren(rowFor("Before", a), rowFor("After", b));
+}
+
 function renderDiff() {
   const a = byId($("#diff-a").value);
   const b = byId($("#diff-b").value);
   if (!a || !b) return;
+  renderDiffBars(a, b);
   const d = diffTapes(a.tape, b.tape);
   $("#diff-numbers tbody").replaceChildren(...NUMBERS.map(([label, key, format]) => {
     const n = d.numbers[key];
@@ -420,6 +554,31 @@ function recordStatus(text, isError = false) {
 // Read only once the visitor starts on the form: viewing and replaying tapes
 // never touches a network's site.
 const isCustomSite = () => $("#rec-site").value === "__custom__";
+const currentRecMode = () => document.querySelector('input[name="rec-mode"]:checked')?.value || "record";
+
+function resolveRouterOverride() {
+  const sel = $("#rec-router")?.value || "";
+  if (sel === "__custom_router__") return ($("#rec-router-url")?.value || "").trim();
+  return sel;
+}
+
+function syncRecMode() {
+  const swap = currentRecMode() === "swap";
+  $("#rec-live-fields").hidden = swap;
+  $("#rec-swap-fields").hidden = !swap;
+  $("#rec-go").textContent = swap ? "Run frozen-partner model swap" : "Record the session";
+  $("#rec-go").dataset.label = $("#rec-go").textContent;
+  showRouterHost();
+}
+
+function syncRouterMode() {
+  const customRouter = $("#rec-router")?.value === "__custom_router__";
+  $("#rec-router-custom-wrap").hidden = !customRouter;
+  if ($("#rec-router")?.value.includes("otari") && !$("#rec-model").value.trim()) {
+    $("#rec-model").placeholder = "e.g. openai:gpt-4o-mini or anthropic:claude-3-5-haiku";
+  }
+  showRouterHost();
+}
 
 function syncSiteMode() {
   const custom = isCustomSite();
@@ -498,43 +657,82 @@ function fillQuery() {
 async function record(event) {
   event.preventDefault();
   if (busy) return;
+  const mode = currentRecMode();
   const keyBox = $("#rec-key");
   const key = keyBox.value.trim();
-  const query = $("#rec-query").value.trim();
-  let target;
-  try {
-    target = resolveTargetSite();
-  } catch (error) {
-    return recordStatus(error.message, true);
+  const routerOverride = resolveRouterOverride();
+  const modelOverride = ($("#rec-model")?.value || "").trim();
+  if (!key) return recordStatus("This run needs your router key. Replaying a tape does not.", true);
+
+  let site = "";
+  let query = "";
+  let target = null;
+  let baseEntry = null;
+  if (mode === "swap") {
+    baseEntry = byId($("#swap-base")?.value);
+    if (!baseEntry) return recordStatus("Choose a base tape to freeze partners from.", true);
+  } else {
+    query = $("#rec-query").value.trim();
+    try {
+      target = resolveTargetSite();
+    } catch (error) {
+      return recordStatus(error.message, true);
+    }
+    if (!query) return recordStatus("Write a question for the network first.", true);
+    site = target.base;
   }
-  if (!query) return recordStatus("Write a question for the network first.", true);
-  if (!key) return recordStatus("Recording needs your router key. Replaying a tape does not.", true);
-  const site = target.base;
+
   recorded = null;
   $("#rec-download").hidden = true;
-  setBusy(true, $("#rec-go"), "Recording");
+  setBusy(true, $("#rec-go"), mode === "swap" ? "Swapping model" : "Recording");
   try {
     await connectRouter();
-    recordStatus("Recording: the network is running live with your key.");
-    const result = await runSession({ mode: "record", site, query, key });
+    recordStatus(mode === "swap"
+      ? "Partner files frozen from tape — sending only LLM calls to your router."
+      : "Recording: the network is running live with your key.");
+    const result = await runSession({
+      mode,
+      site,
+      query,
+      tape: baseEntry?.tape || null,
+      key,
+      routerOverride,
+      modelOverride,
+    });
     keyBox.value = "";
     if (result.error) throw new Error("The run failed, so no tape was made: " + result.error);
-    const model = result.entries.find((e) => e.kind === "llm")?.request?.model || "";
-    const tape = await makeTape(result, { model });
+    const model = modelOverride || result.entries.find((e) => e.kind === "llm")?.request?.model || "";
+    const tape = await makeTape(result, {
+      title: mode === "swap" ? `${baseEntry.label} · swap (${model || "router"})` : "",
+      model,
+      router: routerOverride,
+      sourceUrl: baseEntry?.tape?.session?.sourceUrl || (target?.custom ? target.base : ""),
+      swappedFrom: baseEntry ? (baseEntry.tape.transcript?.digest || "") : "",
+    });
     assertClean(tape, [key]);
     recordStatus("Checking the new tape: replaying it with no key.");
     const { check } = await replay(tape);
     if (!(check.stable && check.answerMatches && check.misses === 0 && check.unusedModelCalls === 0)) {
-      throw new Error(`The tape did not replay to the same run (${count(check.misses, "request")} missed), so it was not kept. Record it again.`);
+      throw new Error(`The tape did not replay to the same run (${count(check.misses, "request")} missed), so it was not kept. Try again.`);
     }
     recorded = tape;
     setBusy(false, $("#rec-go"));
-    const label = target.custom
-      ? `${target.host} · ${tape.session.network || "site"}`.slice(0, 32)
-      : "Your recording";
+    const label = mode === "swap"
+      ? `Swap · ${(model || "new model").split("/").pop()}`.slice(0, 32)
+      : target.custom
+        ? `${target.host} · ${tape.session.network || "site"}`.slice(0, 32)
+        : "Your recording";
     const entry = addTape(tape, label);
     select(entry.id);
-    recordStatus(`Recorded and checked: ${count(tape.summary.modelCalls, "model call")}, ${usd(tape.summary.costNano)}. It is loaded in the player.`);
+    if (mode === "swap" && baseEntry) {
+      $("#diff-a").value = baseEntry.id;
+      $("#diff-b").value = entry.id;
+      renderDiff();
+      recordStatus(`Swapped & verified offline (${count(tape.summary.modelCalls, "model call")}, ${usd(tape.summary.costNano)}). Diff is ready above.`);
+      scrollToId("diff");
+    } else {
+      recordStatus(`Recorded and checked: ${count(tape.summary.modelCalls, "model call")}, ${usd(tape.summary.costNano)}. It is loaded in the player.`);
+    }
     $("#rec-download").hidden = false;
   } catch (error) {
     recordStatus(error?.message || String(error), true);
@@ -621,6 +819,19 @@ async function start() {
   $("#diff-b").addEventListener("change", renderDiff);
   $("#doctor-tape").addEventListener("change", renderDoctor);
   $("#rec-site").addEventListener("change", () => { syncSiteMode(); showRouterHost(); });
+  for (const r of document.querySelectorAll('input[name="rec-mode"]')) r.addEventListener("change", syncRecMode);
+  $("#rec-router")?.addEventListener("change", syncRouterMode);
+  $("#copy-link")?.addEventListener("click", () => copyShareUrl(current?.slug || "", $("#copy-link")));
+  $("#preset-garden")?.addEventListener("click", () => {
+    const a = tapes.find((t) => t.slug === "garden");
+    const b = tapes.find((t) => t.slug === "garden-v2");
+    if (a && b) { $("#diff-a").value = a.id; $("#diff-b").value = b.id; renderDiff(); }
+  });
+  $("#preset-swap")?.addEventListener("click", () => {
+    const a = tapes.find((t) => t.slug === "deadline-desk");
+    const b = tapes.find((t) => t.slug === "deadline-desk-swap");
+    if (a && b) { $("#diff-a").value = a.id; $("#diff-b").value = b.id; renderDiff(); }
+  });
   $("#rec-probe").addEventListener("click", () => showRouterHost({ explicit: true }));
   $("#rec-url").addEventListener("change", () => showRouterHost());
   $("#rec-query").addEventListener("input", (e) => { e.target.dataset.edited = "1"; });
@@ -640,23 +851,44 @@ async function start() {
   });
 
   try {
-    const loaded = await Promise.all(SAMPLES.map(async ({ file, label }) => {
+    const loaded = await Promise.all(SAMPLES.map(async ({ slug, file, label }) => {
       const res = await fetch(file);
       if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`);
-      return { tape: await res.json(), label };
+      return { tape: await res.json(), label, slug };
     }));
-    for (const { tape, label } of loaded) addTape(tape, label);
+    for (const { tape, label, slug } of loaded) addTape(tape, label, slug);
   } catch (error) {
     $("#tape-title").textContent = "The sample tapes could not load";
     $("#verify").replaceChildren(el("span", { class: "bad" }, String(error.message || error)));
     return;
   }
+  renderHall();
   select(tapes[0].id);
   $("#diff-a").value = tapes[0].id;
   $("#diff-b").value = tapes[1].id;
   $("#doctor-tape").value = tapes[1].id;
+  if ($("#swap-base")) $("#swap-base").value = (tapes.find((t) => t.slug === "deadline-desk") || tapes[0]).id;
   renderDiff();
   renderDoctor();
+  const paramTape = new URLSearchParams(location.search).get("tape");
+  if (paramTape) {
+    const bySlug = tapes.find((t) => t.slug === paramTape);
+    if (bySlug) {
+      select(bySlug.id);
+    } else {
+      const hallMatch = HALL.find((h) => h.slug === paramTape);
+      if (hallMatch) {
+        ensureHallTape(hallMatch).then((entry) => select(entry.id)).catch(() => {});
+      } else if (/^https:\/\//.test(paramTape)) {
+        fetch(paramTape).then((r) => r.ok ? r.json() : null).then((doc) => {
+          if (doc && checkTape(doc).ok && !findSecrets(JSON.stringify(doc)).length) {
+            const entry = addTape(doc, doc.title?.slice(0, 28) || "Shared tape");
+            select(entry.id);
+          }
+        }).catch(() => {});
+      }
+    }
+  }
   const doctor = tapes.find((t) => t.label === "Trace Doctor");
   $("#doctor-question").textContent = doctor ? `“${doctor.tape.session.query}”` : "";
   fillQuery();

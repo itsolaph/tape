@@ -44,7 +44,7 @@ async function load() {
   state = doc.state;
   recording = doc.recording || [];
   arrival = doc.arrival || 0;
-  if (state?.mode === "replay") index = new TapeIndex(state.tape?.entries || []);
+  if (state?.mode === "replay" || state?.mode === "swap") index = new TapeIndex(state.tape?.entries || []);
   return state;
 }
 
@@ -59,18 +59,20 @@ self.addEventListener("message", (event) => {
   const reply = (value) => port?.postMessage(value);
   event.waitUntil((async () => {
     if (msg.type === "arm") {
-      const mode = ["record", "replay", "off"].includes(msg.mode) ? msg.mode : "off";
-      // Only the page that armed the router is recorded or replayed. Another tab,
-      // or the same page after a reload, goes to the network as usual.
+      const mode = ["record", "replay", "swap", "off"].includes(msg.mode) ? msg.mode : "off";
+      const hasTape = mode === "replay" || mode === "swap";
+      // Only the page that armed the router is recorded, swapped or replayed.
+      // Another tab, or the same page after a reload, goes to the network as usual.
       state = {
         mode, armedAt: Date.now(), speed: Number(msg.speed) || 0,
-        tape: mode === "replay" ? msg.tape : null, clientId: event.source?.id || "",
+        modelOverride: String(msg.modelOverride || "").trim(),
+        tape: hasTape ? msg.tape : null, clientId: event.source?.id || "",
       };
       recording = [];
       served = [];
       arrival = 0;
       pending = [];
-      index = mode === "replay" ? new TapeIndex(msg.tape?.entries || []) : null;
+      index = hasTape ? new TapeIndex(msg.tape?.entries || []) : null;
       await save();
       reply({ ok: true, mode, armedAt: state.armedAt, entries: msg.tape?.entries?.length || 0 });
     } else if (msg.type === "dump") {
@@ -99,14 +101,42 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(handle(event, req));
 });
 
+function rewriteModelBody(bodyText, modelOverride) {
+  if (!modelOverride || !bodyText) return bodyText;
+  try {
+    const parsed = JSON.parse(bodyText);
+    if (parsed && typeof parsed === "object") {
+      parsed.model = modelOverride;
+      return JSON.stringify(parsed);
+    }
+  } catch {}
+  return bodyText;
+}
+
 async function handle(event, req) {
   const st = await load();
   if (!st || st.mode === "off" || (st.clientId && event.clientId !== st.clientId)) return fetch(req);
   const kind = req.method === "GET" ? "get" : "llm";
-  const bodyText = kind === "llm" ? await req.clone().text() : "";
-  const keys = await requestKeys({ method: req.method, url: req.url, bodyText, site: SITE });
+  const origBodyText = kind === "llm" ? await req.clone().text() : "";
+  // Hash keys from what the unmodified runtime asked, so offline replay matches
+  // even when record/swap routed the call through a different model override.
+  const keys = await requestKeys({ method: req.method, url: req.url, bodyText: origBodyText, site: SITE });
+  let forwardReq = req;
+  if (kind === "llm" && (st.mode === "record" || st.mode === "swap") && st.modelOverride) {
+    const nextBody = rewriteModelBody(origBodyText, st.modelOverride);
+    if (nextBody !== origBodyText) {
+      try { keys.body = JSON.parse(nextBody); } catch {}
+      const headers = new Headers(req.headers);
+      headers.delete("content-length");
+      forwardReq = new Request(req.url, { method: req.method, headers, body: nextBody });
+    }
+  }
   const id = arrival++;
-  if (st.mode === "record") return record(event, req, kind, keys, id);
+  if (st.mode === "record") return record(event, forwardReq, kind, keys, id);
+  if (st.mode === "swap") {
+    if (kind === "llm") return record(event, forwardReq, kind, keys, id);
+    return replay(req, kind, keys, id, { copyToRecording: true, event });
+  }
   return replay(req, kind, keys, id);
 }
 
@@ -149,7 +179,7 @@ function keep(entry) {
     startMs: entry.startMs, endMs: entry.endMs });
 }
 
-async function replay(req, kind, keys, id) {
+async function replay(req, kind, keys, id, { copyToRecording = false, event = null } = {}) {
   const at = Date.now() - state.armedAt;
   const found = index.take(keys, kind);
   // A file of the deck itself that the recording never read (the runtime checks
@@ -176,8 +206,21 @@ async function replay(req, kind, keys, id) {
   if (state.speed > 0 && match !== "repeat") {
     await new Promise((resolve) => setTimeout(resolve, (entry.endMs - entry.startMs) / state.speed));
   }
-  served.push({ id, kind, url: keys.url, entryId: entry.id, match, hit: true, at, doneAt: Date.now() - state.armedAt });
+  const doneAt = Date.now() - state.armedAt;
+  served.push({ id, kind, url: keys.url, entryId: entry.id, match, hit: true, at, doneAt });
   tell({ type: "served", id, entryId: entry.id, kind, match, url: keys.url, at });
+  if (copyToRecording) {
+    keep({
+      id, kind, method: entry.method || req.method, url: keys.url, key: keys.key, looseKey: keys.looseKey,
+      request: entry.request ?? null,
+      response: entry.response,
+      startMs: at,
+      endMs: doneAt,
+    });
+    const done = save();
+    pending.push(done);
+    event?.waitUntil(done);
+  }
   const { status, contentType, body } = entry.response;
   if (!status) return Response.error();
   return new Response(NULL_BODY.has(status) ? null : rebase(body, SITE), {

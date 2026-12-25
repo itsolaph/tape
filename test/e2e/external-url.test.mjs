@@ -161,6 +161,7 @@ for (const browserName of ["chromium", "firefox"]) {
 
       // 4. Load a tape file directly into the Diff section.
       await page.setInputFiles("#diff-open-a", join(SITE, "tapes/doctor.tape.json"));
+      await page.waitForFunction(() => /different questions/i.test(document.querySelector("#diff-changes")?.textContent || ""), null, { timeout: 10_000 });
       assert.match(await page.textContent("#diff-changes"), /different questions/);
 
       // 5. Mobile nav menu is visible and usable at phone width.

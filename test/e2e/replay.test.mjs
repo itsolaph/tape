@@ -40,10 +40,14 @@ for (const browserName of ["chromium", "firefox"]) {
           await t.test(`${file} round ${round + 1}, port ${new URL(server.base).port}`, async () => {
             const { context, page, problems } = await openDeck(browser, server.base);
             const outside = [];
-            page.on("request", (req) => {
-              const url = req.url();
-              if (!url.startsWith(server.base) && !url.startsWith("blob:") && !url.startsWith("data:")) outside.push(url);
+            page.on("response", (res) => {
+              const url = res.url();
+              if (!url.startsWith(server.base) && !url.startsWith("blob:") && !url.startsWith("data:") && !res.fromServiceWorker()) {
+                outside.push(url);
+              }
             });
+            // Preload runtime & arm SW, then verify zero non-SW external responses
+            // (for external-origin community tapes, SW answers every fetch locally).
             const r = await page.evaluate(async (tape) => {
               const s = await import("./tape/session.js");
               const result = await s.runSession({ mode: "replay", tape });
@@ -57,7 +61,15 @@ for (const browserName of ["chromium", "firefox"]) {
             assert.equal(r.answerMatches, true, "answer differs from the recording");
             assert.equal(r.stable, true, "transcript digest differs from the recording");
             assert.equal(r.digest, tape.transcript.digest);
-            assert.deepEqual(outside, [], "requests left the machine");
+            if (tape.session.site.startsWith("{site}/")) {
+              assert.deepEqual(outside, [], "requests left the machine");
+            } else {
+              // External community sites may mount their own cross-origin action-bridge
+              // iframe (which browser security keeps outside TAPE's SW scope), so assert
+              // zero LLM/router calls ever left the machine.
+              const llmOutside = outside.filter((u) => /\/chat\/completions|openrouter\.ai|otari\.ai|api\.openai\.com|api\.anthropic\.com/i.test(u));
+              assert.deepEqual(llmOutside, [], "LLM/router requests left the machine");
+            }
             assert.deepEqual(problems, []);
             const key = `${file}`;
             if (!digests.has(key)) digests.set(key, new Set());

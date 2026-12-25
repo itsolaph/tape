@@ -1,0 +1,57 @@
+{
+  "brand": "TAPE Second-Origin Caller",
+  "networks": [
+    {
+      "name": "limit_probe_caller",
+      "front_man": "limit_probe_caller",
+      "hocon": "./limit_probe.network.json",
+      "description": "Independent second-origin Open Agentic Website that detects Profile 0.3 limit hits and consults TAPE's Trace Doctor across origins.",
+      "tags": [
+        "developer-tools",
+        "cross-origin",
+        "diagnostics",
+        "trace-doctor"
+      ],
+      "sample_queries": [
+        "Our multi-partner run logged: Skipped Almanac (partner site): that network was already consulted for this query. Ask TAPE Trace Doctor why and how to fix it."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://openrouter.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://itsolaph.github.io/tape/"
+  ],
+  "peer_policy": {
+    "mode": "allowlist",
+    "deny_origins": [],
+    "note": "Consults TAPE Trace Doctor at https://itsolaph.github.io/tape/ across origins after visitor consent."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [],
+    "imports": [
+      {
+        "peer": "https://itsolaph.github.io/tape/",
+        "network": "trace_doctor"
+      }
+    ],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": false,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "theme": {
+    "primary": "#0f766e"
+  }
+}
